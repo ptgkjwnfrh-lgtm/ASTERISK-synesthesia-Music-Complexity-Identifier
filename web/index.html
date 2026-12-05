@@ -5,66 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ASTERISK synesthesia</title>
 <meta name="description" content="Seven-axis music complexity profile with explicit abstention.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23000%27/%3E%3Ctext x=%2716%27 y=%2729%27 font-family=%27Helvetica,Arial%27 font-size=%2732%27 text-anchor=%27middle%27 fill=%27%23ff4136%27%3E*%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/site.css">
 <style>
-  :root { --bg:#0d0d10; --card:#17171c; --line:#2a2a33; --text:#f1f1f4; --dim:#9a9aa8; --accent:#e8c547; --bad:#ff7a6b; --ok:#7bd88f; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; text-align:center; }
-  main { max-width:760px; margin:0 auto; padding:48px 20px 64px; display:grid; gap:28px; justify-items:center; }
-  h1 { margin:0; font-size:clamp(28px,6vw,40px); letter-spacing:.02em; }
-  h1 span { color:var(--accent); }
-  .sub { margin:6px 0 0; color:var(--dim); }
-  form { display:grid; gap:14px; justify-items:center; width:100%; }
-  .pick { display:grid; place-items:center; width:100%; max-width:420px; padding:26px 16px; border:1px dashed var(--line); border-radius:14px; cursor:pointer; }
-  .pick:hover { border-color:var(--accent); }
+  form { display:grid; gap:16px; justify-items:center; width:100%; }
+  .pick { cursor:pointer; padding:30px 16px; max-width:440px; border-style:dashed; }
+  .pick:hover { border-color:var(--sig); }
   .pick input { display:none; }
-  .pick b { font-weight:600; }
-  .pick small { color:var(--dim); margin-top:4px; }
-  label.rights { display:flex; gap:8px; align-items:center; justify-content:center; color:var(--dim); }
-  button { background:var(--accent); color:#111; border:0; border-radius:999px; padding:12px 34px; font:600 16px system-ui,sans-serif; cursor:pointer; }
-  button:disabled { opacity:.4; cursor:default; }
-  #status { min-height:1.4em; color:var(--dim); }
-  #status.err { color:var(--bad); }
-  .result { display:grid; gap:18px; width:100%; justify-items:center; }
-  .badge { display:inline-block; padding:6px 14px; border-radius:999px; border:1px solid var(--line); color:var(--dim); }
-  .badge.ok { color:var(--ok); border-color:var(--ok); }
-  .badge.bad { color:var(--bad); border-color:var(--bad); }
-  .axes { display:grid; gap:12px; width:100%; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); }
-  .axis { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 12px; display:grid; gap:6px; justify-items:center; align-content:start; }
-  .axis h3 { margin:0; font-size:15px; font-weight:600; }
-  .axis .score { font-size:28px; font-weight:700; }
-  .axis .score.none { font-size:15px; font-weight:500; color:var(--dim); }
-  .axis details { width:100%; }
-  .axis summary { cursor:pointer; color:var(--accent); font-size:13px; list-style:none; }
-  .axis summary::-webkit-details-marker { display:none; }
-  .ev { display:grid; gap:4px; margin-top:8px; font-size:13px; }
-  .ev div { display:grid; justify-items:center; padding:4px 0; border-top:1px solid var(--line); }
-  .ev span { color:var(--dim); }
-  .facts { display:flex; flex-wrap:wrap; gap:8px 18px; justify-content:center; color:var(--dim); font-size:14px; }
-  .facts b { color:var(--text); font-weight:600; }
-  footer { color:var(--dim); font-size:13px; }
+  .pick b { font:400 12px/1.4 var(--mich); letter-spacing:.14em; text-transform:uppercase; text-shadow:var(--glow); word-break:break-word; }
+  .pick small { color:var(--mid); font-size:11px; }
+  #status { min-height:1.4em; color:var(--mid); font-size:12px; }
+  #status.err { color:var(--red); }
+  .axes { display:grid; gap:10px; width:100%; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); }
+  .score { font:400 28px/1.1 var(--mich); text-shadow:var(--glow); }
+  .score .sub { display:block; margin-top:6px; font:400 10px var(--mich); letter-spacing:.12em; color:var(--mid); text-shadow:none; }
+  .score.none { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--mid); text-shadow:none; }
+  .axis > .sub { font-size:11px; color:var(--grey); }
+  .ev { display:grid; margin-top:8px; font-size:11px; }
+  .ev div { display:grid; justify-items:center; padding:7px 0; border-top:var(--hair) solid var(--line); }
+  .ev span { color:var(--mid); }
+  .facts { display:flex; flex-wrap:wrap; gap:8px 18px; justify-content:center; color:var(--mid); font:400 9px/1.6 var(--mich); letter-spacing:.14em; text-transform:uppercase; }
+  .facts b { color:var(--ink); font-weight:400; text-shadow:var(--glow); }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1><span>*</span> ASTERISK synesthesia</h1>
-    <p class="sub">Music complexity · seven axes · no overall score</p>
+    <h1 class="mark"><span class="star">*</span>ASTERISK</h1>
+    <p class="tag">synesthesia · seven axes</p>
   </header>
 
   <form id="f">
-    <label class="pick">
+    <label class="pick card">
       <input id="file" type="file" accept="audio/*">
       <b id="fname">Choose a track</b>
       <small>45 s – 12 min · wav, mp3, flac, m4a</small>
     </label>
-    <label class="rights"><input id="rights" type="checkbox"> I hold the rights to this recording</label>
-    <button id="go" type="submit" disabled>Analyse</button>
+    <label class="check"><input id="rights" type="checkbox"> I hold the rights to this recording</label>
+    <button id="go" class="btn primary" type="submit" disabled>Analyse</button>
     <div id="status"></div>
   </form>
 
   <section id="out" class="result" hidden></section>
 
-  <footer>Audio is analysed once and not kept.</footer>
+  <footer>Analysed once · never kept</footer>
 </main>
 
 <script>
@@ -208,7 +192,7 @@ function render(r) {
   for (const [key, name, prefix] of AXES) {
     const a = (r.profile || {})[key] || {};
     const scored = a.score !== null && a.score !== undefined;
-    const card = document.createElement("div"); card.className = "axis";
+    const card = document.createElement("div"); card.className = "axis card";
     const iv = scored && a.interval_90 ? ` <span class="sub">${Math.round(a.interval_90[0])}–${Math.round(a.interval_90[1])}</span>` : "";
     card.innerHTML = `<h3>${name}</h3><div class="score ${scored ? "" : "none"}">${scored ? Math.round(a.score) + iv : esc(STATUS[a.status] || nice(a.status))}</div>`;
     const re = a.research_estimate;

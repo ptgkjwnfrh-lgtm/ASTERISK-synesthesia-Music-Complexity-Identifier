@@ -1,0 +1,125 @@
+/* The *ASILUM look: black ground, hairlines, near-clear glass, Michroma
+   for words that label, glowing white ink, the red asterisk. Light follows
+   the device. */
+@font-face { font-family: "Michroma"; src: url("/static/fonts/michroma.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OCR A Zero"; src: local("OCR A Extended"), local("OCRAExtended"), local("OCR A Std"); font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --ink: #ffffff; --mid: #8fa6ab; --grey: #b7cacc; --faint: #2a3a41;
+  --line: rgba(140, 170, 185, 0.22); --hair: 0.5px;
+  --red: #ff4136; --sig: #6e9cff; --p2: #b088ff; --ok: #8be3b0;
+  --bg: #030505; --key: rgba(13, 20, 23, 0.92); --key-hover: rgba(14, 21, 24, 0.85);
+  --fill: #ffffff; --fill-ink: #000000;
+  --glass: rgba(255, 255, 255, 0.03);
+  --glass-shadow: 0 18px 50px rgba(0, 0, 0, 0.34), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --glass-lip: inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  --sheen:
+    linear-gradient(180deg, rgba(255,255,255,.07) 0px, rgba(255,255,255,.02) 3px, rgba(255,255,255,0) 16px),
+    linear-gradient(104deg, rgba(255,255,255,0) 36%, rgba(255,255,255,.025) 45%, rgba(255,255,255,.045) 50%, rgba(255,255,255,.02) 56%, rgba(255,255,255,0) 65%),
+    linear-gradient(0deg, rgba(255,255,255,.03) 0px, rgba(255,255,255,0) 8px);
+  --glow: 0 0 1px currentColor, 0 0 9px color-mix(in srgb, currentColor 55%, transparent), 0 0 22px color-mix(in srgb, currentColor 18%, transparent);
+  --glow-r: 0 0 1px var(--red), 0 0 10px color-mix(in srgb, var(--red) 60%, transparent), 0 0 26px color-mix(in srgb, var(--red) 22%, transparent);
+  --ground:
+    radial-gradient(120% 60% at 88% -8%, color-mix(in srgb, var(--sig) 8%, transparent), transparent 62%),
+    radial-gradient(90% 55% at -6% 104%, color-mix(in srgb, var(--p2) 5%, transparent), transparent 64%),
+    linear-gradient(180deg, #0b0d0e 0%, #060708 30%, #020303 62%, #000000 100%);
+  --mich: "Michroma", "OCR A Zero", ui-monospace, Menlo, Consolas, monospace;
+  --body: "OCR A Zero", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-card: 12px; --r-field: 9px; --r-key: 7px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --ink: #000000; --mid: #5f7a80; --grey: #22363b; --faint: #cfdce3;
+    --line: rgba(16, 60, 80, 0.14);
+    --red: #d22f22; --sig: #0d779e; --p2: #805ac1; --ok: #0b7a4b;
+    --bg: #e6f4fa; --key: rgba(255, 255, 255, 0.72); --key-hover: #ffffff;
+    --fill: #000000; --fill-ink: #ffffff;
+    --glass: rgba(255, 255, 255, 0.55);
+    --glass-shadow: 0 18px 44px rgba(20, 90, 120, 0.12), 0 1px 2px rgba(20, 90, 120, 0.08);
+    --glass-lip: inset 0 -1px 0 rgba(255, 255, 255, 0.6);
+    --glow: none;
+    --ground:
+      radial-gradient(120% 60% at 88% -8%, rgba(0, 190, 235, 0.14), transparent 62%),
+      radial-gradient(90% 55% at -6% 104%, rgba(128, 90, 193, 0.08), transparent 64%),
+      linear-gradient(180deg, #f4fbfe 0%, #e9f6fb 45%, #e2f1f8 100%);
+  }
+}
+
+* { box-sizing: border-box; scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+:where(em, i, cite, var, dfn, address, q) { font-style: normal; }
+html { font-synthesis: none; background-color: var(--bg); background-image: var(--ground); background-attachment: fixed; background-repeat: no-repeat; min-height: 100%; }
+body { margin: 0; color: var(--ink); font: 14px/1.55 var(--body); text-align: center; -webkit-font-smoothing: antialiased; }
+main { max-width: 760px; margin: 0 auto; padding: calc(44px + env(safe-area-inset-top, 0px)) 18px 72px; display: grid; gap: 26px; justify-items: center; }
+section { display: grid; gap: 18px; width: 100%; justify-items: center; }
+a { color: var(--sig); text-decoration: none; }
+::selection { background: color-mix(in srgb, var(--sig) 35%, transparent); }
+
+/* THE MARK: the red asterisk, glowing red; the word in Michroma, glowing white */
+.mark { margin: 0; font: 400 clamp(26px, 7.5vw, 38px)/1.1 var(--mich); letter-spacing: 0.04em; text-shadow: var(--glow); }
+.mark .star { color: var(--red); text-shadow: var(--glow-r); font-family: Helvetica, "Helvetica Neue", Arial, sans-serif; font-size: 1.15em; margin-right: 0.04em; vertical-align: -0.06em; }
+.tag { margin: 10px 0 0; font: 400 10px/1.6 var(--mich); letter-spacing: 0.24em; text-transform: uppercase; color: var(--mid); }
+
+h2, h3, .label { margin: 0; font: 400 12px/1.4 var(--mich); letter-spacing: 0.14em; text-transform: uppercase; }
+.dim { color: var(--mid); } .small { font-size: 12px; }
+.ok { color: var(--ok); } .bad { color: var(--red); }
+
+/* GLASS: a near-clear pane, a hairline rim, the sheen over its face */
+.card, .glass {
+  position: relative; width: 100%; padding: 16px 14px; display: grid; gap: 8px; justify-items: center; align-content: start;
+  background: var(--sheen), var(--glass); border: var(--hair) solid var(--line); border-radius: var(--r-card);
+  box-shadow: var(--glass-shadow), var(--glass-lip);
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+}
+
+/* KEYS: hairline, Michroma, wide tracking; the chosen key's rim goes red and its word glows red */
+.btn, .chip, nav button {
+  font: 400 11px/1 var(--mich); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;
+  color: var(--ink); background: var(--key); border: var(--hair) solid var(--line); border-radius: var(--r-key);
+  padding: 12px 18px; transition: background .2s, border-color .2s, color .2s, text-shadow .2s;
+}
+.btn:hover:not(:disabled), .chip:hover, nav button:hover { background: var(--key-hover); border-color: var(--sig); text-shadow: var(--glow); }
+.btn.primary { background: var(--fill); color: var(--fill-ink); border-color: var(--fill); }
+.btn.primary:hover:not(:disabled) { background: var(--fill); color: var(--fill-ink); text-shadow: none; box-shadow: 0 0 0 1px var(--fill), 0 0 18px color-mix(in srgb, var(--fill) 35%, transparent); }
+.btn.ghost { background: none; }
+.chip, nav button { padding: 9px 13px; font-size: 10px; }
+.chip.on, nav button.on { border-color: var(--red); text-shadow: var(--glow-r); color: var(--ink); }
+.btn:disabled { opacity: .35; cursor: default; }
+.btn.small { padding: 8px 12px; font-size: 9.5px; }
+
+nav, .chips, .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+
+input[type=text], input[type=password], input[type=number] {
+  width: 100%; max-width: 300px; padding: 12px; text-align: center; outline: none;
+  font: 400 12px var(--mich); letter-spacing: 0.08em; color: var(--ink);
+  background: var(--key); border: var(--hair) solid var(--line); border-radius: var(--r-field);
+}
+input:focus-visible, .btn:focus-visible, .chip:focus-visible, nav button:focus-visible, summary:focus-visible { outline: 2px solid var(--sig); outline-offset: 2px; }
+input::placeholder { color: var(--mid); letter-spacing: 0.14em; text-transform: uppercase; font-size: 10px; }
+input[type=checkbox] { accent-color: var(--red); width: 14px; height: 14px; margin: 0; }
+label.check { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--grey); font-size: 12px; cursor: pointer; }
+
+.msg { min-height: 1.4em; color: var(--mid); font-size: 12px; }
+.msg.err { color: var(--red); }
+
+details { width: 100%; }
+summary { cursor: pointer; list-style: none; font: 400 10px/1.6 var(--mich); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sig); }
+summary::-webkit-details-marker { display: none; }
+
+.list { display: grid; width: 100%; }
+.item { display: grid; gap: 3px; justify-items: center; padding: 11px 6px; border-top: var(--hair) solid var(--line); font-size: 12px; }
+.item:first-child { border-top: 0; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px 8px; width: 100%; }
+.stats div { display: grid; gap: 4px; justify-items: center; align-content: start; }
+.stats b { font: 400 20px/1.1 var(--mich); text-shadow: var(--glow); }
+.stats span { font: 400 9px/1.5 var(--mich); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mid); }
+
+.badge { display: inline-block; padding: 8px 14px; border: var(--hair) solid var(--line); border-radius: 999px; font: 400 10px/1 var(--mich); letter-spacing: 0.16em; text-transform: uppercase; color: var(--grey); }
+.badge.ok { border-color: var(--ok); color: var(--ok); }
+.badge.bad { border-color: var(--red); color: var(--red); text-shadow: var(--glow-r); }
+
+footer { font: 400 9px/1.6 var(--mich); letter-spacing: 0.18em; text-transform: uppercase; color: var(--mid); }
+[hidden] { display: none !important; }

@@ -38,6 +38,7 @@ for _p in (_ROOT / "src", _ROOT):
 import numpy as np  # noqa: E402
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.responses import HTMLResponse, JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 from asterisk_complexity import MODEL_VERSION, __version__  # noqa: E402
 from web import storage as st  # noqa: E402
@@ -50,6 +51,7 @@ TOKEN_TTL_S = 600
 app = FastAPI(title="ASTERISK synesthesia", version=__version__, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(studio_router)
 _HERE = Path(__file__).parent
+app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
 _INDEX = (_HERE / "index.html").read_text(encoding="utf-8")
 _STUDIO = (_HERE / "studio.html").read_text(encoding="utf-8")
 
