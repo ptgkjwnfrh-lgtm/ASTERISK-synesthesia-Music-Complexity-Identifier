@@ -15,7 +15,7 @@ from .record import EvidenceTier as T
 from .record import FeatureRecord, SourceScope, Window, invalid, valid
 from .sequence import foote_novelty, peak_pick
 
-V = "timbre-1.0.0"
+V = "timbre-1.0.1"
 
 
 def extract(ctx: AnalysisContext) -> list[FeatureRecord]:
@@ -41,8 +41,16 @@ def extract(ctx: AnalysisContext) -> list[FeatureRecord]:
     lc = np.log2(np.maximum(cent, 20))
     out.append(valid("spectral_centroid_spread", float(np.percentile(lc, 90) - np.percentile(lc, 10)), "octaves",
                      tier=T.MEASURED, version=V, window=win))
-    flat = librosa.feature.spectral_flatness(S=S)[0]
-    out.append(valid("spectral_flatness_mean", float(np.mean(flat)), "ratio", tier=T.MEASURED, version=V, window=win))
+    # Flatness is restricted to 50 Hz–8 kHz with a floor 80 dB below each
+    # frame's peak: near-empty bins close to Nyquist otherwise dominate the
+    # geometric mean and swing with resampling filters and lossy codecs.
+    freqs = np.fft.rfftfreq(2048, 1 / ctx.sr)
+    band = (freqs >= 50) & (freqs <= 8000)
+    P = S[band] ** 2
+    P = np.maximum(P, P.max(axis=0, keepdims=True) * 1e-8 + 1e-20)
+    flat = np.exp(np.mean(np.log(P), axis=0)) / np.mean(P, axis=0)
+    out.append(valid("spectral_flatness_mean", float(np.mean(flat)), "ratio", tier=T.MEASURED, version=V, window=win,
+                     reasons=("band_50_8000_hz_floor_-80db",)))
     flux = np.linalg.norm(np.diff(M, axis=1), axis=0)
     out.append(valid("timbral_flux", float(np.mean(flux)), "MFCC units/frame", tier=T.MEASURED, version=V, window=win,
                      se=block_bootstrap_se(flux, block=40), se_method="block_bootstrap"))

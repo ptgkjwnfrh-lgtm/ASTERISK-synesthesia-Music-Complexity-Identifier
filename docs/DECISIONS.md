@@ -28,6 +28,7 @@ policy or score version (spec §8.3).
 | D-18 | Language: clause grammar and the polish guard | `language/` |
 | D-19 | Unavailable model-dependent evidence is reported, not approximated | features |
 | D-20 | Release labelling: `research_only` until gates pass on human data | `profile.py`, `train.py` |
+| D-21 | Spectral flatness band-limited for codec invariance | `features/timbre.py` |
 | O-01 | **Open:** the interval-width rules imply very high model–human agreement | policy |
 
 ---
@@ -199,6 +200,17 @@ A bundle is `research_only` unless all seven axes pass every release gate on
 locked challenge data. Axis entries carry `support: "research_only"` until
 their gates pass. Bundles trained on simulated panels are always research
 only.
+
+### D-21 Spectral flatness and codec invariance
+The feature-level invariance pre-check (`scripts/invariance_check.py`) showed
+full-band spectral flatness moving 47% under a 44.1 kHz resampling round trip
+and 75% under 192 kbit/s MP3, because near-empty bins close to Nyquist dominate
+the geometric mean. Flatness is now computed over 50 Hz–8 kHz with a floor 80
+dB below each frame's peak (relative change after the fix: < 0.1%). The same
+check shows that the phase-vocoder transpose and time-stretch used in the lab
+decorrelate the stereo channels, so `spatial_motion` is not expected to be
+invariant under those two lab transforms; a production transpose/tempo test
+should use a stereo-coherent shifter.
 
 ---
 
