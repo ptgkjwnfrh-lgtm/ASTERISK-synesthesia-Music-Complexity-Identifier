@@ -122,8 +122,11 @@ function wav(buf) {
   return new Blob([out], { type: "audio/wav" });
 }
 
+const CODE = (() => { try { return JSON.parse(localStorage.getItem("asterisk.code")) || ""; } catch { return ""; } })();
+const CODE_H = CODE ? { "x-studio-code": CODE } : {};
+
 async function postJSON(url, body) {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...CODE_H }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
   return j;
@@ -141,14 +144,14 @@ async function fullTrack(buf) {
   const blob = await put.json().catch(() => ({}));
   if (!put.ok || !blob.url) throw new Error((blob.error && blob.error.message) || "Upload failed");
   say("Analysing… about a minute");
-  return postJSON("/api/analyze", { url: blob.url, rights_confirmed: true, full_track: true });
+  return postJSON("/api/analyze", { url: blob.url, rights_confirmed: true, full_track: true, research: !!CODE });
 }
 
 async function excerpt(buf) {
   const maxS = Math.floor(((health ? health.direct_max_bytes : 4.4e6) - 44) / (SR * 2));
   const audio = wav(await resample(buf, 1, maxS));
   say("Analysing excerpt…");
-  const r = await fetch("/api/analyze-direct?rights_confirmed=1", { method: "POST", headers: { "content-type": "audio/wav" }, body: audio });
+  const r = await fetch(`/api/analyze-direct?rights_confirmed=1${CODE ? "&research=1" : ""}`, { method: "POST", headers: { "content-type": "audio/wav", ...CODE_H }, body: audio });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
   return j;
@@ -208,6 +211,12 @@ function render(r) {
     const card = document.createElement("div"); card.className = "axis";
     const iv = scored && a.interval_90 ? ` <span class="sub">${Math.round(a.interval_90[0])}–${Math.round(a.interval_90[1])}</span>` : "";
     card.innerHTML = `<h3>${name}</h3><div class="score ${scored ? "" : "none"}">${scored ? Math.round(a.score) + iv : esc(STATUS[a.status] || nice(a.status))}</div>`;
+    const re = a.research_estimate;
+    if (re && re.score != null) {
+      const x = document.createElement("div"); x.className = "sub";
+      x.textContent = `Test estimate ${Math.round(re.score)}` + (re.interval_90 ? ` (${Math.round(re.interval_90[0])}–${Math.round(re.interval_90[1])})` : "") + (re.ood_score > re.ood_threshold ? " · unusual track" : "");
+      card.append(x);
+    }
     const ev = feats.filter((f) => (f.extractor_version || "").startsWith(prefix + "-"));
     if (ev.length) {
       const d = document.createElement("details");

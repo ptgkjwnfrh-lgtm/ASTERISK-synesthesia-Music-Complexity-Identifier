@@ -52,9 +52,7 @@ class ModelBundle:
     provenance: dict = field(default_factory=dict)
     research_only: bool = True  # True until every release gate passes on real human data
 
-    def save(self, path: str | Path) -> None:
-        p = Path(path)
-        p.mkdir(parents=True, exist_ok=True)
+    def to_dict(self) -> dict:
         meta = {"model_version": self.model_version, "reference_version": self.reference_version,
                 "feature_reference": self.feature_reference, "provenance": self.provenance,
                 "research_only": self.research_only, "axes": {}}
@@ -64,11 +62,10 @@ class ModelBundle:
                 "ood": b.ood.to_dict(), "mnar_robust": b.mnar_robust, "supported_slices": b.supported_slices,
                 "gate_passed": b.gate_passed,
             }
-        (p / "bundle.json").write_text(json.dumps(meta))
+        return meta
 
     @classmethod
-    def load(cls, path: str | Path) -> "ModelBundle":
-        meta = json.loads((Path(path) / "bundle.json").read_text())
+    def from_dict(cls, meta: dict) -> "ModelBundle":
         axes = {}
         for k, d in meta["axes"].items():
             axes[Axis(k)] = AxisBundle(AxisModel.from_dict(d["model"]), ReferenceDistribution.from_dict(d["reference"]),
@@ -76,6 +73,15 @@ class ModelBundle:
                                        d["mnar_robust"], d["supported_slices"], d.get("gate_passed", False))
         return cls(meta["model_version"], meta["reference_version"], axes, meta.get("feature_reference", {}),
                    meta.get("provenance", {}), meta.get("research_only", True))
+
+    def save(self, path: str | Path) -> None:
+        p = Path(path)
+        p.mkdir(parents=True, exist_ok=True)
+        (p / "bundle.json").write_text(json.dumps(self.to_dict()))
+
+    @classmethod
+    def load(cls, path: str | Path) -> "ModelBundle":
+        return cls.from_dict(json.loads((Path(path) / "bundle.json").read_text()))
 
 
 def feature_vector(fs: FeatureSet, axis: Axis) -> np.ndarray:
@@ -109,6 +115,7 @@ def analyze(
     full_track: bool = True,
     slice_label: str | None = None,
     include_features: bool = False,
+    research_estimates: bool = False,
 ) -> dict:
     policy = policy or load_policy()
     decision: AdmissionDecision = admit(audio, asset_id, kind=kind, rights=rights, policy=policy, index=index,
@@ -156,8 +163,18 @@ def analyze(
             interval, basis = None, "slice_not_supported"
         status, reasons = decide(support=sup, ood_score=ood, ood_threshold=ab.ood.threshold, interval=interval,
                                  interval_basis=basis, mnar_robust=ab.mnar_robust, policy=policy)
+        estimate = None
+        if research_estimates and sup.supported:
+            # Shown only in the rating studio, never as a profile score: the
+            # point estimate and range before the abstention rule is applied.
+            lo_hi = ab.calibrator.interval(q, ab.reference, None)[0]
+            estimate = {"score": float(ab.reference.score(q)[0]),
+                        "interval_90": None if lo_hi is None else [float(lo_hi[0]), float(lo_hi[1])],
+                        "ood_score": ood, "ood_threshold": float(ab.ood.threshold)}
         if not status.scored:
             profile[axis.value] = _null_axis(status, sup.support, reasons)
+            if estimate is not None:
+                profile[axis.value]["research_estimate"] = estimate
             continue
         score = float(ab.reference.score(q)[0])
         valid_names = {n for n in AXIS_FEATURES[axis] if fs.get_value(n) is not None}
@@ -170,6 +187,8 @@ def analyze(
             "reason_codes": reasons,
             "interval_basis": basis,
         }
+        if estimate is not None:
+            profile[axis.value]["research_estimate"] = estimate
         percentiles[axis.value] = score
 
     n_abstained = sum(1 for v in profile.values() if v["score"] is None)

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio · ASTERISK synesthesia</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg:#0d0d10; --card:#17171c; --line:#2a2a33; --text:#f1f1f4; --dim:#9a9aa8; --accent:#e8c547; --bad:#ff7a6b; --ok:#7bd88f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; text-align:center; }
+  main { max-width:760px; margin:0 auto; padding:32px 18px 64px; display:grid; gap:22px; justify-items:center; }
+  h1 { margin:0; font-size:28px; } h1 span { color:var(--accent); }
+  h2 { margin:0; font-size:18px; }
+  .dim { color:var(--dim); } .small { font-size:13px; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  nav button, .chip { background:none; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:7px 14px; font:inherit; font-size:14px; cursor:pointer; }
+  nav button.on, .chip.on { color:#111; background:var(--accent); border-color:var(--accent); }
+  section { display:grid; gap:16px; width:100%; justify-items:center; }
+  input[type=text], input[type=password], input[type=number] { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; text-align:center; width:100%; max-width:300px; }
+  .btn { background:var(--accent); color:#111; border:0; border-radius:999px; padding:11px 26px; font:600 15px system-ui,sans-serif; cursor:pointer; }
+  .btn.ghost { background:none; color:var(--dim); border:1px solid var(--line); font-weight:500; }
+  .btn:disabled { opacity:.35; cursor:default; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; }
+  @media (max-width:520px) { .pair { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:grid; gap:8px; justify-items:center; width:100%; }
+  .card b.big { font-size:30px; color:var(--accent); }
+  audio { width:100%; }
+  label.check { display:flex; gap:6px; align-items:center; justify-content:center; color:var(--dim); font-size:14px; }
+  .answers { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; max-width:520px; }
+  .answers .btn { padding:12px 8px; }
+  .msg { min-height:1.3em; color:var(--dim); } .msg.err { color:var(--bad); }
+  .list { display:grid; gap:6px; width:100%; }
+  .item { display:grid; gap:2px; justify-items:center; padding:8px; border-top:1px solid var(--line); font-size:14px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; width:100%; }
+  .stats div { display:grid; justify-items:center; } .stats b { font-size:20px; }
+  details summary { cursor:pointer; color:var(--accent); font-size:14px; list-style:none; }
+  details summary::-webkit-details-marker { display:none; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1><span>*</span> Studio</h1><p class="dim small" id="who"></p></header>
+
+  <section id="login">
+    <p class="dim">Enter your name and the studio code.</p>
+    <input id="name" type="text" placeholder="Your name" maxlength="40" autocomplete="nickname">
+    <input id="code" type="password" placeholder="Studio code" autocomplete="current-password">
+    <button class="btn" id="enter">Enter</button>
+    <div class="msg" id="loginMsg"></div>
+  </section>
+
+  <nav id="tabs" hidden>
+    <button data-tab="rate" class="on">Rate</button>
+    <button data-tab="library" data-owner>Library</button>
+    <button data-tab="train" data-owner>Train</button>
+    <button data-tab="plan" data-owner>Plan</button>
+    <button data-tab="test">Test</button>
+  </nav>
+
+  <!-- RATE -->
+  <section id="rate" hidden>
+    <div class="chips" id="axisChips"></div>
+    <div><h2 id="prompt"></h2><p class="dim small" id="notThis"></p></div>
+    <div class="pair">
+      <div class="card"><b class="big">A</b><audio id="audA" controls preload="none"></audio>
+        <label class="check"><input type="checkbox" id="knewA"> I know this one</label></div>
+      <div class="card"><b class="big">B</b><audio id="audB" controls preload="none"></audio>
+        <label class="check"><input type="checkbox" id="knewB"> I know this one</label></div>
+    </div>
+    <p class="dim small" id="listenHint">Listen to both</p>
+    <div class="answers">
+      <button class="btn" data-ans="a_more" disabled>A has more</button>
+      <button class="btn ghost" data-ans="about_same" disabled>About the same</button>
+      <button class="btn" data-ans="b_more" disabled>B has more</button>
+    </div>
+    <button class="btn ghost small" data-ans="cannot_judge">I can't judge this pair</button>
+    <div class="msg" id="rateMsg"></div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section id="library" hidden>
+    <p class="dim small" id="libStats"></p>
+    <label class="check"><input type="checkbox" id="libRights"> I hold the rights to these recordings</label>
+    <label class="btn ghost" for="libFiles" id="libPick">Add tracks</label>
+    <input id="libFiles" type="file" accept="audio/*" multiple hidden>
+    <div class="list" id="libProgress"></div>
+    <details><summary>All tracks</summary><div class="list" id="libList"></div></details>
+  </section>
+
+  <!-- TRAIN -->
+  <section id="train" hidden>
+    <button class="btn" id="trainBtn">Train now</button>
+    <div class="msg" id="trainMsg"></div>
+    <div id="report" class="list"></div>
+  </section>
+
+  <!-- PLAN -->
+  <section id="plan" hidden>
+    <p class="dim small">What would this much listening give? Simulated listeners.</p>
+    <div class="row">
+      <label class="dim small">Tracks<br><input id="pTracks" type="number" value="200" min="40" max="1500"></label>
+      <label class="dim small">Listeners<br><input id="pListeners" type="number" value="4" min="1" max="200"></label>
+      <label class="dim small">Ratings per track<br><input id="pDegree" type="number" value="20" min="2" max="80"></label>
+    </div>
+    <button class="btn" id="planBtn">Simulate</button>
+    <div class="msg" id="planMsg"></div>
+    <div id="planOut" class="list"></div>
+  </section>
+
+  <!-- TEST -->
+  <section id="test" hidden>
+    <p class="dim">Analyse any track with the latest model.</p>
+    <p class="dim small">Research estimates are shown even when the system holds a score back.</p>
+    <a class="btn" href="/">Open analyser</a>
+  </section>
+</main>
+
+<script>
+const AXES = [["rhythm_meter","Rhythm"],["harmony_tonality","Harmony"],["melody_voice_leading","Melody"],["texture_arrangement","Texture"],["timbre_sound_design","Timbre"],["form_repetition","Form"],["dynamics_expression","Dynamics"]];
+const AXIS_NAME = Object.fromEntries(AXES);
+const MIN_LISTEN = 8;      // seconds of each recording before answering
+const FORM_LISTEN = 45;    // form needs longer listening
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("asterisk." + k)) ?? d; } catch { return d; } },
+                set: (k, v) => localStorage.setItem("asterisk." + k, JSON.stringify(v)) };
+let S = { name: store.get("name", ""), code: store.get("code", ""), role: null, cfg: null, tracks: [], axis: store.get("axis", "rhythm_meter"), pair: null, played: { A: 0, B: 0 }, t0: 0 };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "x-studio-code": S.code, ...(opts.json ? { "content-type": "application/json" } : {}), ...(opts.headers || {}) },
+                                body: opts.json ? JSON.stringify(opts.json) : opts.body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
+  return j;
+}
+const say = (id, t, err = false) => { $(id).textContent = t; $(id).className = "msg" + (err ? " err" : ""); };
+
+// ------------------------------------------------------------------ login and tabs
+async function enter() {
+  S.name = $("name").value.trim(); S.code = $("code").value.trim();
+  if (!S.name) return say("loginMsg", "Pick a name", true);
+  try { S.role = (await api("/api/studio/login", { method: "POST", json: { code: S.code } })).role; }
+  catch (e) { return say("loginMsg", e.message, true); }
+  store.set("name", S.name); store.set("code", S.code);
+  start();
+}
+async function start() {
+  S.cfg = await fetch("/api/studio/config").then((r) => r.json());
+  if (!S.cfg.enabled) { $("login").hidden = false; say("loginMsg", "The studio is not set up yet", true); return; }
+  $("login").hidden = true; $("tabs").hidden = false;
+  $("who").textContent = `${S.name} · ${S.role === "owner" ? "owner" : "listener"}`;
+  document.querySelectorAll("[data-owner]").forEach((b) => (b.hidden = S.role !== "owner"));
+  show("rate");
+}
+function show(tab) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  for (const id of ["rate", "library", "train", "plan", "test"]) $(id).hidden = id !== tab;
+  ({ rate: initRate, library: loadLibrary, train: loadReport, plan: () => {}, test: () => {} })[tab]();
+}
+$("tabs").addEventListener("click", (e) => e.target.dataset.tab && show(e.target.dataset.tab));
+$("enter").addEventListener("click", enter);
+$("code").addEventListener("keydown", (e) => e.key === "Enter" && enter());
+
+// ------------------------------------------------------------------ rating
+let rateReady = false;
+async function initRate() {
+  if (!rateReady) {
+    $("axisChips").innerHTML = AXES.map(([k, n]) => `<button class="chip" data-axis="${k}">${n}</button>`).join("");
+    $("axisChips").addEventListener("click", (e) => { if (e.target.dataset.axis) { S.axis = e.target.dataset.axis; store.set("axis", S.axis); nextPair(); } });
+    document.querySelectorAll("[data-ans]").forEach((b) => b.addEventListener("click", () => answer(b.dataset.ans)));
+    for (const k of ["A", "B"]) {
+      const a = $("aud" + k); let last = null;
+      a.addEventListener("play", () => { last = a.currentTime; });
+      a.addEventListener("timeupdate", () => { if (last !== null && !a.paused) { const d = a.currentTime - last; if (d > 0 && d < 2) S.played[k] += d; last = a.currentTime; gate(); } });
+      a.addEventListener("seeked", () => { last = a.currentTime; });
+    }
+    rateReady = true;
+  }
+  try { S.tracks = (await api("/api/studio/tracks")).tracks; } catch (e) { return say("rateMsg", e.message, true); }
+  if (S.tracks.length < 2) { say("rateMsg", "Not enough tracks yet"); return; }
+  nextPair(); flush();
+}
+function hist() { return store.get(`hist.${S.name}`, []); }
+function heardCount() { const c = {}; for (const h of hist()) { c[h.a] = (c[h.a] || 0) + 1; c[h.b] = (c[h.b] || 0) + 1; } return c; }
+function pick(pool, heard, not) {
+  const cand = pool.filter((t) => !not.includes(t.id) && !not.some((n) => famOf(n) === t.family));
+  if (!cand.length) return null;
+  const w = cand.map((t) => 1 / (1 + (heard[t.id] || 0)));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < cand.length; i++) { r -= w[i]; if (r <= 0) return cand[i]; }
+  return cand[cand.length - 1];
+}
+const famOf = (id) => (S.tracks.find((t) => t.id === id) || {}).family;
+function choosePair() {
+  const past = hist().filter((h) => h.axis === S.axis && S.tracks.some((t) => t.id === h.a) && S.tracks.some((t) => t.id === h.b));
+  const r = Math.random();
+  if (past.length >= 10 && r < 0.05) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.a, b: p.b, type: "repeat" }; }
+  if (past.length >= 10 && r < 0.10) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.b, b: p.a, type: "reversed" }; }
+  const heard = heardCount();
+  const bySplit = {};
+  for (const t of S.tracks) (bySplit[t.split] = bySplit[t.split] || []).push(t);
+  const splits = Object.keys(bySplit).filter((s) => new Set(bySplit[s].map((t) => t.family)).size >= 2);
+  if (splits.length && Math.random() < 0.8) {
+    const s = splits[Math.floor(Math.random() * splits.length)];
+    const a = pick(bySplit[s], heard, []); const b = a && pick(bySplit[s], heard, [a.id]);
+    if (a && b) return { a: a.id, b: b.id, type: "within" };
+  }
+  const a = pick(S.tracks, heard, []); const b = a && pick(S.tracks.filter((t) => t.split !== a.split), heard, [a.id]) || pick(S.tracks, heard, [a.id]);
+  return { a: a.id, b: b.id, type: "bridge" };
+}
+function nextPair() {
+  document.querySelectorAll("#axisChips .chip").forEach((c) => c.classList.toggle("on", c.dataset.axis === S.axis));
+  const r = S.cfg.rubrics[S.axis];
+  $("prompt").textContent = r.prompt;
+  $("notThis").textContent = "Not about: " + r.not_this.join(" · ");
+  S.pair = choosePair(); S.played = { A: 0, B: 0 }; S.t0 = Date.now();
+  const k = encodeURIComponent(S.code);
+  for (const [el, id] of [["audA", S.pair.a], ["audB", S.pair.b]]) { $(el).pause(); $(el).src = `/api/studio/audio/${id}?k=${k}`; }
+  $("knewA").checked = $("knewB").checked = false;
+  gate();
+}
+function gate() {
+  const need = S.axis === "form_repetition" ? FORM_LISTEN : MIN_LISTEN;
+  const ok = S.played.A >= need && S.played.B >= need;
+  document.querySelectorAll(".answers [data-ans]").forEach((b) => (b.disabled = !ok));
+  $("listenHint").textContent = ok ? "Which has more?" : `Listen to at least ${need} s of each`;
+}
+function answer(outcome) {
+  const item = { axis: S.axis, a: S.pair.a, b: S.pair.b, outcome, pair_type: S.pair.type, rt_ms: Date.now() - S.t0,
+                 play_a_s: Math.round(S.played.A), play_b_s: Math.round(S.played.B), knew_a: $("knewA").checked, knew_b: $("knewB").checked,
+                 client_id: crypto.randomUUID(), ts: Date.now() };
+  const q = store.get("queue", []); q.push(item); store.set("queue", q);
+  const h = hist(); h.push({ axis: S.axis, a: S.pair.a, b: S.pair.b }); store.set(`hist.${S.name}`, h.slice(-3000));
+  $("audA").pause(); $("audB").pause();
+  if (q.length >= 5) flush();
+  status();
+  nextPair();
+}
+async function flush() {
+  const q = store.get("queue", []);
+  if (!q.length) return status();
+  const batch = q.slice(0, 50);
+  try {
+    await api("/api/studio/judgements", { method: "POST", json: { rater: S.name, items: batch }, keepalive: true });
+    const rest = store.get("queue", []).filter((x) => !batch.some((b) => b.client_id === x.client_id));
+    store.set("queue", rest); status();
+  } catch (e) { say("rateMsg", "Saved on this device, will send later", true); }
+}
+function status() {
+  const mine = hist().filter((h) => h.axis === S.axis).length;
+  const waiting = store.get("queue", []).length;
+  say("rateMsg", `${mine} rated on ${AXIS_NAME[S.axis]}${waiting ? ` · ${waiting} waiting to send` : ""}`);
+}
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
+document.addEventListener("keydown", (e) => {
+  if ($("rate").hidden || e.target.tagName === "INPUT") return;
+  const m = { "1": "a_more", "2": "about_same", "3": "b_more" }[e.key];
+  const b = m && document.querySelector(`.answers [data-ans="${m}"]`);
+  if (b && !b.disabled) b.click();
+});
+
+// ------------------------------------------------------------------ library
+const SR = 22050;
+async function loadLibrary() {
+  try {
+    const lib = await api("/api/studio/library");
+    const n = lib.tracks.length, splits = {};
+    for (const t of lib.tracks) splits[t.split] = (splits[t.split] || 0) + 1;
+    $("libStats").textContent = `${n} tracks · ` + ["train", "validation", "calibration", "challenge"].map((s) => `${s} ${splits[s] || 0}`).join(" · ");
+    $("libList").innerHTML = lib.tracks.map((t) => `<div class="item"><span>${esc(t.title)}</span>
+      <span class="dim small">${Math.round(t.duration_s)} s · ${t.split}${t.family !== t.id ? " · alternate version" : ""} · ${t.valid_features} measurements</span>
+      <button class="btn ghost small" data-del="${t.id}">Remove</button></div>`).join("") +
+      lib.rejected.map((r) => `<div class="item"><span class="bad">${esc(r.title)}</span><span class="dim small">not admitted · ${esc((r.admission.reasons || []).join(", ").replace(/_/g, " "))}</span></div>`).join("");
+  } catch (e) { $("libStats").textContent = e.message; }
+}
+$("libList").addEventListener("click", async (e) => {
+  const id = e.target.dataset.del; if (!id || !confirm("Remove this track? Its ratings stay but will no longer be used.")) return;
+  await api(`/api/studio/track/${id}/delete`, { method: "POST" }); loadLibrary();
+});
+$("libFiles").addEventListener("change", async () => {
+  if (!$("libRights").checked) { alert("Confirm you hold the rights first."); $("libFiles").value = ""; return; }
+  const files = [...$("libFiles").files]; $("libFiles").value = "";
+  for (const f of files) await addTrack(f);
+  loadLibrary();
+});
+async function sha256(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+function wav(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); out.setUint32(4, 36 + n * ch * 2, true); w(8, "WAVEfmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+  out.setUint16(22, ch, true); out.setUint32(24, SR, true); out.setUint32(28, SR * ch * 2, true); out.setUint16(32, ch * 2, true);
+  out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, n * ch * 2, true);
+  const d = [...Array(ch).keys()].map((c) => buf.getChannelData(c)); let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = Math.max(-1, Math.min(1, d[c][i])); out.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2; }
+  return new Blob([out], { type: "audio/wav" });
+}
+async function putBlob(path, token, storeId, body, type) {
+  const r = await fetch(`https://vercel.com/api/blob/?pathname=${encodeURIComponent(path)}`, { method: "PUT", body,
+    headers: { authorization: `Bearer ${token}`, "x-api-version": "13", "x-vercel-blob-store-id": storeId, "x-vercel-blob-access": "private",
+               "x-content-type": type, "x-content-length": String(body.size) } });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || `upload failed (${r.status})`); }
+}
+async function addTrack(file) {
+  const row = document.createElement("div"); row.className = "item"; $("libProgress").prepend(row);
+  const set = (t, cls = "dim") => (row.innerHTML = `<span>${esc(file.name)}</span><span class="small ${cls}">${esc(t)}</span>`);
+  try {
+    set("Reading…");
+    const raw = await file.arrayBuffer();
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    const b = await api("/api/studio/track/begin", { method: "POST", json: { sha256: await sha256(raw), rights: true, ext } });
+    if (b.exists) return set("Already in the library", "ok");
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ctx.decodeAudioData(raw.slice(0)); ctx.close();
+    if (buf.duration > 720) return set("Longer than 12 min, skipped", "bad");
+    const off = new OfflineAudioContext(Math.min(2, buf.numberOfChannels), Math.ceil(buf.duration * SR), SR);
+    const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0);
+    const analysis = wav(await off.startRendering());
+    set("Uploading…");
+    const play = new Blob([raw], { type: b.play_type });
+    if (b.mode === "blob") {
+      await putBlob(b.play_path, b.play_token, b.store_id, play, b.play_type);
+      await putBlob(b.wav_path, b.wav_token, b.store_id, analysis, "audio/wav");
+    } else {
+      await api(`/api/studio/track/${b.id}/local/play?ext=${ext}`, { method: "PUT", body: play });
+      await api(`/api/studio/track/${b.id}/local/wav`, { method: "PUT", body: analysis });
+    }
+    set("Measuring… about a minute");
+    const title = file.name.replace(/\.[^.]+$/, "");
+    const r = await api(`/api/studio/track/${b.id}/finish`, { method: "POST", json: { title, ext, uploader: S.name } });
+    if (!r.admitted) return set("Not admitted · " + r.reasons.join(", ").replace(/_/g, " "), "bad");
+    set(`Added · ${r.valid_features}/${r.total_features} measurements${r.same_as ? " · alternate version of a track already here" : ""}`, "ok");
+  } catch (e) { set(e.message || String(e), "bad"); }
+}
+
+// ------------------------------------------------------------------ training report
+const pct = (v) => (v == null ? "—" : `${Math.round(v * 100)}%`);
+const num = (v, d = 2) => (v == null ? "—" : (+v).toFixed(d));
+function renderReport(r) {
+  if (!r || !r.trained_at) { $("report").innerHTML = `<p class="dim">Not trained yet.</p>`; return; }
+  const ax = r.axes || {};
+  const ready = Object.values(ax).filter((a) => a.gates_passed).length;
+  const when = (r.trained_at || "").replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d).*/, "$1-$2-$3T$4:$5:00Z");
+  let html = `<div class="stats"><div><b>${r.tracks}</b><span class="dim small">tracks</span></div><div><b>${r.raters}</b><span class="dim small">listeners</span></div>
+    <div><b>${r.judgements_total ?? "—"}</b><span class="dim small">ratings</span></div><div><b>${ready}/7</b><span class="dim small">axes passing</span></div></div>
+    <p class="dim small">Last trained ${esc(new Date(when).toLocaleString())}</p>`;
+  const rating = (x) => /judgement/.test(x);
+  const shared = [...new Set(Object.values(ax).flatMap((a) => (a.trained ? [] : (a.need || []).filter((x) => !rating(x)))))];
+  if (shared.length) html += `<div class="card"><h2>Still needed</h2>` + shared.map((x) => `<span class="dim small">${esc(x)}</span>`).join("") + `</div>`;
+  for (const [k, n] of AXES) {
+    const a = ax[k]; if (!a) continue;
+    const c = a.counts || {};
+    if (!a.trained) {
+      const need = (a.need || []).filter(rating).map((x) => x.replace(/(usable )?judgements/, "ratings").replace(/^at least /, ""));
+      html += `<div class="item"><b>${n}</b><span class="dim small">${c.judgements || 0} ratings · ${c.raters || 0} listeners${need.length ? " · needs " + esc(need.join(", ")) : ""}</span></div>`;
+      continue;
+    }
+    html += `<div class="card"><h2>${n}</h2><span class="dim small">${c.judgements || 0} ratings · ${c.raters || 0} listeners · ${c.tracks_rated || 0} tracks</span>
+        <span class="${a.gates_passed ? "ok" : "dim"}">${a.gates_passed ? "Passes every check" : "Not ready to release"}</span>
+        <div class="stats"><div><b>${pct(a.agreement)}</b><span class="dim small">listeners repeat themselves</span></div>
+        <div><b>${num(a.rank_vs_listeners)}</b><span class="dim small">model vs listeners</span></div>
+        <div><b>${pct(a.accuracy_model)}</b><span class="dim small">model picks right<br>(simple: ${pct(a.accuracy_baseline)})</span></div>
+        <div><b>${a.median_width == null ? "—" : Math.round(a.median_width)}</b><span class="dim small">typical range width</span></div></div>
+        <details><summary>${(a.checks || []).filter((x) => x.passed).length}/${(a.checks || []).length} checks</summary><div class="list">` +
+        (a.checks || []).map((x) => `<div class="item"><span class="${x.passed ? "ok" : "bad"}">${x.passed ? "✓" : "✗"} ${esc(x.name)}</span>
+          <span class="dim small">${x.missing ? "no evidence yet" : `${esc(fmt(x.value))} · needs ${esc(fmt(x.threshold))}`}</span></div>`).join("") + `</div></details></div>`;
+  }
+  $("report").innerHTML = html;
+}
+function fmt(v) { if (v == null) return "—"; if (typeof v === "boolean") return v ? "yes" : "no"; if (Array.isArray(v)) return v.map(fmt).join("–"); if (typeof v === "number") return (+v.toPrecision(3)).toString(); if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${k} ${fmt(x)}`).join(", "); return String(v); }
+async function loadReport() { try { renderReport(await api("/api/studio/report")); } catch (e) { say("trainMsg", e.message, true); } }
+$("trainBtn").addEventListener("click", async () => {
+  $("trainBtn").disabled = true; say("trainMsg", "Training… up to a few minutes");
+  try { const r = await api("/api/studio/train", { method: "POST", json: {} }); renderReport(r); say("trainMsg", `Done in ${r.seconds} s`); }
+  catch (e) { say("trainMsg", e.message, true); } finally { $("trainBtn").disabled = false; }
+});
+
+// ------------------------------------------------------------------ plan
+$("planBtn").addEventListener("click", async () => {
+  $("planBtn").disabled = true; say("planMsg", "Simulating…"); $("planOut").innerHTML = "";
+  try {
+    const p = await api("/api/studio/plan", { method: "POST", json: { tracks: +$("pTracks").value, listeners: +$("pListeners").value, judgements_per_track: +$("pDegree").value } });
+    const passed = p.checks.filter((c) => c.passed).length;
+    $("planOut").innerHTML = `<div class="stats"><div><b>${p.total_judgements}</b><span class="dim small">ratings per axis</span></div>
+      <div><b>${p.listening_hours} h</b><span class="dim small">listening per axis</span></div>
+      <div><b>${p.median_width == null ? "—" : Math.round(p.median_width)}</b><span class="dim small">typical range width<br>(target ≤ 30)</span></div>
+      <div><b>${num(p.rank_vs_listeners)}</b><span class="dim small">model vs listeners</span></div></div>
+      <p class="${p.gates_passed ? "ok" : "dim"}">${p.gates_passed ? "Would pass every check" : `${passed}/${p.checks.length} checks would pass`}</p>`;
+    say("planMsg", "");
+  } catch (e) { say("planMsg", e.message, true); } finally { $("planBtn").disabled = false; }
+});
+
+// ------------------------------------------------------------------ boot
+$("name").value = S.name; $("code").value = S.code;
+if (S.code && S.name) api("/api/studio/login", { method: "POST", json: { code: S.code } }).then((r) => { S.role = r.role; start(); }).catch(() => { $("login").hidden = false; });
+else $("login").hidden = false;
+</script>
+</body>
+</html>

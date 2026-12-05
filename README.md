@@ -139,6 +139,34 @@ uvicorn web.app:app --reload
 API: `GET /api/health`, `POST /api/upload-token`, `POST /api/analyze`,
 `POST /api/analyze-direct`; schema at `/api/docs`.
 
+### Studio (`/studio`)
+
+Where listeners rate and the owner trains. Needs a private Blob store and two
+environment variables:
+
+| Variable | Who | Can |
+|---|---|---|
+| `STUDIO_CODE` | listeners | rate pairs, see the report |
+| `OWNER_CODE` | owner | also add/remove tracks, train, plan |
+
+- **Rate** — pick an axis, play A and B (at least 8 s each, 45 s for form),
+  answer *A has more / about the same / B has more* or *can't judge*. Pairs
+  are mostly within one split, with a few bridge, repeat and reversed pairs
+  for the agreement checks. Ratings queue on the device and send in batches.
+- **Library** — add tracks you hold the rights to. Each passes admission,
+  gets its features measured once, and is grouped with other versions of the
+  same recording (audio fingerprint) so they share a split.
+- **Train** — one button. Axes with enough data are fitted and gated; the
+  report says what each axis still needs. A passing axis is used by `/` at
+  once.
+- **Plan** — simulated listeners: what a given number of tracks, listeners
+  and ratings would give.
+- **Test** — `/` with a studio code saved in the browser also shows test
+  estimates for axes that are held back.
+
+Locally, `ASTERISK_DATA_DIR=./data STUDIO_CODE=a OWNER_CODE=b uvicorn web.app:app`
+uses a folder instead of Blob.
+
 ## What happens to an input
 
 1. **Admission** — recorded rights, full master, 45 s–12 min, ≥80% music,
