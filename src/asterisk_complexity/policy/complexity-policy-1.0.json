@@ -1,0 +1,60 @@
+{
+  "policy_version": "complexity-policy-1.0",
+  "model_version": "complexity-4.0.0",
+  "admission": {
+    "min_duration_s": 45.0,
+    "max_duration_s": 720.0,
+    "min_music_fraction": 0.80,
+    "max_clipped_fraction": 0.02,
+    "max_silence_fraction": 0.30,
+    "min_source_sr": 22050
+  },
+  "axis_support": {
+    "rhythm_meter":         {"min_valid_fraction": 0.6, "required": ["onset_density_per_s", "ioi_entropy"]},
+    "harmony_tonality":     {"min_valid_fraction": 0.6, "required": ["pitch_class_entropy", "harmonic_change_rate"], "min_pitched_fraction": 0.25, "max_tuning_deviation_cents": 25.0},
+    "melody_voice_leading": {"min_valid_fraction": 0.5, "required": ["stable_pitch_coverage", "interval_entropy"], "min_stable_pitch_coverage": 0.20},
+    "texture_arrangement":  {"min_valid_fraction": 0.6, "required": ["stream_activation_independence", "register_entropy"]},
+    "timbre_sound_design":  {"min_valid_fraction": 0.6, "required": ["mfcc_diversity", "timbral_flux"]},
+    "form_repetition":      {"min_valid_fraction": 0.6, "required": ["effective_segment_families", "family_transition_entropy"], "full_track_only": true},
+    "dynamics_expression":  {"min_valid_fraction": 0.6, "required": ["short_term_loudness_iqr", "accent_variation"]}
+  },
+  "max_abstained_axes": 2,
+  "interval": {
+    "alpha": 0.10,
+    "normal_max_width": 18,
+    "lower_confidence_max_width": 30,
+    "mondrian_min_group_size": 30
+  },
+  "reference": {
+    "weight_cap_multiple_of_mean": 5.0,
+    "min_effective_sample_size": 300,
+    "resample_median_shift_max": 2.0,
+    "resample_p95_shift_max": 5.0
+  },
+  "equivalence": {
+    "median_change_max": 2.0,
+    "mean_change_margin": 3.0,
+    "p95_abs_change_max": 5.0
+  },
+  "sensitivity": {
+    "min_fraction_in_direction": 0.80,
+    "min_median_movement": 8.0
+  },
+  "gates": {
+    "construct": {"split_half_rank_lb": 0.80, "repeat_agreement_lb": 0.70, "slice_split_half_lb": 0.65},
+    "ranking": {"accuracy_margin_over_baseline_lb": 0.05, "ceiling_fraction_lb": 0.85, "slice_ceiling_fraction_lb": 0.75},
+    "calibration": {"coverage_low": 0.87, "coverage_high": 0.93, "max_slice_undercoverage": 0.05, "normal_width_share": 0.90, "selective_error_reduction": 0.25},
+    "ood": {"unsupported_rejection_rate": 0.95},
+    "operations": {"shadow_completion_rate": 0.995, "p95_standard_s": 300, "p95_specialist_s": 900}
+  },
+  "family_wise_alpha": 0.05,
+  "power": {
+    "target_width_points": 18,
+    "target_item_share": 0.90,
+    "target_power": 0.90
+  },
+  "language": {
+    "lexicon_version": "lexicon-1.0",
+    "disabled_terms": ["sweet", "bitter", "beautiful", "primitive", "exotic", "aggressive", "sophisticated"]
+  }
+}

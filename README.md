@@ -1,0 +1,127 @@
+# ASTERISK synesthesia — Music Complexity Identifier
+
+Seven independent, uncertainty-calibrated complexity axes for authorized
+full-track recordings, with explicit abstention. There is no overall
+complexity score.
+
+| Axis | Key |
+|---|---|
+| Rhythm and meter | `rhythm_meter` |
+| Harmony and tonal organization | `harmony_tonality` |
+| Melody and voice-leading | `melody_voice_leading` |
+| Texture and arrangement | `texture_arrangement` |
+| Timbre and sound design | `timbre_sound_design` |
+| Form and repetition | `form_repetition` |
+| Dynamics and expression | `dynamics_expression` |
+
+A score of 70 means the model's estimate is above about 70% of the declared,
+weighted reference corpus for that axis, for a named listener population. It
+does not mean "70% complex", and it never judges quality or difficulty.
+
+- Governing specification: [`docs/SPEC.md`](docs/SPEC.md) (v4.0)
+- Choices made where the spec is open, with sources: [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- References and where each is used: [`docs/REFERENCES.md`](docs/REFERENCES.md)
+- Pilot annotation protocol: [`docs/ANNOTATION_PROTOCOL.md`](docs/ANNOTATION_PROTOCOL.md)
+- Preregistration template: [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md)
+- Component licence register: [`docs/LICENSE_REGISTER.md`](docs/LICENSE_REGISTER.md)
+
+## Status
+
+This is the **research-alpha build** (spec §18, weeks 1–11 engineering). The
+measurement laboratory, statistical models, calibration, abstention,
+counterfactual tests, release gates and API contract are implemented and
+tested. **No human comparison data exist yet**, so no axis model is trained on
+real judgements: without a bundle, every axis returns `dependency_unavailable`,
+and bundles trained on simulated panels are always marked `research_only`.
+
+Read open issue **O-01** in `docs/DECISIONS.md` before preregistering: the
+18- and 30-point interval rules imply very high model–human agreement.
+
+## Layout
+
+```
+src/asterisk_complexity/
+  axes.py                 seven estimands, rubrics, excluded constructs
+  policy/                 locked thresholds (JSON, hashed into every result)
+  audio.py                decoding, technical observation, fingerprints
+  admission.py            rights registry, asset admission, duplicate detection
+  features/               evidence layer: record contract + one module per axis
+  comparisons/            Davidson model, cannot-judge/MNAR, graph design, power simulation
+  model/                  P-spline axis ranker, baselines, recording-family splits
+  scoring/                reference map S_a, conformal intervals, OOD, abstention rule
+  evaluation/             metrics, human ceiling, Holm/TOST, counterfactuals, release gates
+  language/               evidence-gated sensory lexicon and clause composer
+  lab/                    symbolic music generator, interventions, audio transforms, simulated panels
+  profile.py              end-to-end profile → API contract
+  train.py                train / calibrate / challenge evaluation for a release
+  cli.py                  command line
+tests/                    unit, pipeline and statistical tests
+scripts/audio_lab_demo.py end-to-end demo on synthetic audio with simulated listeners
+```
+
+## Install
+
+```bash
+pip install -e ".[dev]"
+```
+
+## Use
+
+Extract the evidence layer for a recording:
+
+```bash
+asterisk-complexity features track.wav
+```
+
+Produce a profile (the API contract of spec §17). Rights must be declared;
+without a bundle every axis abstains:
+
+```bash
+asterisk-complexity analyze track.wav --asset-id ast_asset_001 --rights-granted --bundle path/to/bundle
+```
+
+Choose a comparison design by simulation (spec §6.3):
+
+```bash
+asterisk-complexity design-sim --items 300 600 --degrees 10 20 40 --raters-per-pair 1 2 4
+```
+
+Render the controlled intervention set (spec §11.2) for listening checks:
+
+```bash
+asterisk-complexity lab-render --out lab_out --n 4
+```
+
+Exercise training, calibration and the release gates on a simulated panel:
+
+```bash
+asterisk-complexity train-sim --out runs/sim --items 600
+```
+
+Run the tests:
+
+```bash
+pytest
+```
+
+## What happens to an input
+
+1. **Admission** — recorded rights, full master, 45 s–12 min, ≥80% music,
+   technical QC, SHA-256 and perceptual fingerprint, no undeclared alternate
+   encodings.
+2. **Evidence** — every feature is a typed record with value, unit, validity,
+   evidence tier, uncertainty, reason codes, extractor version, scope, window
+   and coverage. Missing evidence is `null` with a reason, never 0.
+3. **Axis support** — each axis decides on its own (tuning, pitched content,
+   stable pitch, full track, required features).
+4. **Estimate** — additive P-spline model trained on the Davidson likelihood
+   of human pairwise judgements.
+5. **Interval** — split-conformal radius from an untouched,
+   recording-family-separated calibration set, mapped through the frozen
+   reference distribution.
+6. **Abstention** — OOD, interval width (>30 withheld, 19–30
+   `lower_confidence`), slice calibration, MNAR sensitivity, scope, and
+   dependencies.
+7. **Language** — literal evidence phrases from the model's centred feature
+   contributions; metaphor tags only from scored axes and density
+   percentiles, labelled `metaphorical: true`.

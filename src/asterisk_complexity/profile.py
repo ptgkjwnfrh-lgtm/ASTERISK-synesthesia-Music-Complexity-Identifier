@@ -1,0 +1,200 @@
+"""End-to-end Music Complexity Profile (spec §17 API contract).
+
+    admit → extract evidence → per-axis support → q̂ → OOD → conformal interval
+          → abstention → public score → literal evidence → sensory language
+
+Without a trained, rights-cleared model bundle every axis returns
+``dependency_unavailable``: the system never invents a score.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import platform
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from . import MODEL_VERSION, __version__
+from .admission import AdmissionDecision, AssetKind, FingerprintIndex, RightsRegistry, admit
+from .audio import Audio
+from .axes import Axis
+from .explain import literal_evidence
+from .features import AXIS_FEATURES, EXTRACTOR_VERSIONS, FeatureSet, extract_all
+from .language.generator import describe
+from .language.lexicon import DENSITY_SOURCES, Evidence
+from .model.ranker import AxisModel
+from .policy import Policy, load_policy
+from .scoring.abstention import AxisStatus, OODDetector, SupportDecision, axis_support, decide
+from .scoring.conformal import ConformalCalibrator
+from .scoring.reference import ReferenceDistribution
+
+
+@dataclass
+class AxisBundle:
+    model: AxisModel
+    reference: ReferenceDistribution
+    calibrator: ConformalCalibrator
+    ood: OODDetector
+    mnar_robust: bool = True
+    supported_slices: list[str] | None = None  # None = marginal calibration only
+    gate_passed: bool = False                  # set only from a locked challenge evaluation
+
+
+@dataclass
+class ModelBundle:
+    model_version: str
+    reference_version: str
+    axes: dict[Axis, AxisBundle]
+    feature_reference: dict[str, list[float]] = field(default_factory=dict)  # sorted values per feature
+    provenance: dict = field(default_factory=dict)
+    research_only: bool = True  # True until every release gate passes on real human data
+
+    def save(self, path: str | Path) -> None:
+        p = Path(path)
+        p.mkdir(parents=True, exist_ok=True)
+        meta = {"model_version": self.model_version, "reference_version": self.reference_version,
+                "feature_reference": self.feature_reference, "provenance": self.provenance,
+                "research_only": self.research_only, "axes": {}}
+        for ax, b in self.axes.items():
+            meta["axes"][ax.value] = {
+                "model": b.model.to_dict(), "reference": b.reference.to_dict(), "calibrator": b.calibrator.to_dict(),
+                "ood": b.ood.to_dict(), "mnar_robust": b.mnar_robust, "supported_slices": b.supported_slices,
+                "gate_passed": b.gate_passed,
+            }
+        (p / "bundle.json").write_text(json.dumps(meta))
+
+    @classmethod
+    def load(cls, path: str | Path) -> "ModelBundle":
+        meta = json.loads((Path(path) / "bundle.json").read_text())
+        axes = {}
+        for k, d in meta["axes"].items():
+            axes[Axis(k)] = AxisBundle(AxisModel.from_dict(d["model"]), ReferenceDistribution.from_dict(d["reference"]),
+                                       ConformalCalibrator.from_dict(d["calibrator"]), OODDetector.from_dict(d["ood"]),
+                                       d["mnar_robust"], d["supported_slices"], d.get("gate_passed", False))
+        return cls(meta["model_version"], meta["reference_version"], axes, meta.get("feature_reference", {}),
+                   meta.get("provenance", {}), meta.get("research_only", True))
+
+
+def feature_vector(fs: FeatureSet, axis: Axis) -> np.ndarray:
+    return np.array([np.nan if fs.get_value(n) is None else fs.get_value(n) for n in AXIS_FEATURES[axis]], float)
+
+
+def _percentile(sorted_vals: list[float], v: float) -> float:
+    a = np.asarray(sorted_vals)
+    if a.size == 0:
+        return float("nan")
+    lo = np.searchsorted(a, v, "left")
+    hi = np.searchsorted(a, v, "right")
+    return float(100 * (0.5 + lo + 0.5 * (hi - lo)) / (a.size + 1))
+
+
+def _null_axis(status: AxisStatus, support: str, reasons: list[str]) -> dict:
+    return {"score": None, "interval_90": None, "status": status.value, "support": support, "literal_evidence": [],
+            "reason_codes": reasons}
+
+
+def analyze(
+    audio: Audio,
+    asset_id: str,
+    *,
+    kind: AssetKind,
+    rights: RightsRegistry,
+    bundle: ModelBundle | None = None,
+    policy: Policy | None = None,
+    index: FingerprintIndex | None = None,
+    declared_family: str | None = None,
+    full_track: bool = True,
+    slice_label: str | None = None,
+    include_features: bool = False,
+) -> dict:
+    policy = policy or load_policy()
+    decision: AdmissionDecision = admit(audio, asset_id, kind=kind, rights=rights, policy=policy, index=index,
+                                        declared_family=declared_family)
+    versions = {
+        "package": __version__, "decoder": audio.decoder, "analysis_sr": audio.sr,
+        "extractors": {a.value: v for a, v in EXTRACTOR_VERSIONS.items()},
+        "policy_sha256": policy.sha256, "python": platform.python_version(),
+    }
+    base = {
+        "asset_id": asset_id,
+        "scope": kind.value,
+        "model_version": bundle.model_version if bundle else MODEL_VERSION,
+        "reference_version": bundle.reference_version if bundle else None,
+        "policy_version": policy.version,
+        "overall_score": None,
+        "versions": versions,
+        "admission": decision.to_dict(),
+        "research_only": bundle.research_only if bundle else True,
+    }
+    if not decision.admitted:
+        base.update(status="rejected", profile={a.value: _null_axis(AxisStatus.OUT_OF_SCOPE, "asset_not_admitted",
+                                                                   decision.reasons) for a in Axis},
+                    sensory_language=None)
+        return base
+
+    fs = extract_all(audio, full_track=full_track)
+    profile: dict[str, dict] = {}
+    percentiles: dict[str, float] = {}
+    for axis in Axis:
+        sup: SupportDecision = axis_support(axis, fs, policy, full_track=full_track, is_stereo=audio.is_stereo)
+        ab = bundle.axes.get(axis) if bundle else None
+        if ab is None:
+            status, reasons = decide(support=sup, ood_score=None, ood_threshold=None, interval=None,
+                                     interval_basis="no_model", mnar_robust=True, policy=policy, dependency_ok=False)
+            profile[axis.value] = _null_axis(status, sup.support if not sup.supported else "model_unavailable",
+                                             reasons + ([] if sup.supported else sup.reasons))
+            continue
+        x = feature_vector(fs, axis)
+        q = float(ab.model.predict(x[None, :])[0])
+        ood = float(ab.ood.score(x[None, :])[0])
+        sl = slice_label if ab.supported_slices is not None else None
+        interval, basis = ab.calibrator.interval(q, ab.reference, sl)
+        if sl is not None and sl not in (ab.supported_slices or []):
+            interval, basis = None, "slice_not_supported"
+        status, reasons = decide(support=sup, ood_score=ood, ood_threshold=ab.ood.threshold, interval=interval,
+                                 interval_basis=basis, mnar_robust=ab.mnar_robust, policy=policy)
+        if not status.scored:
+            profile[axis.value] = _null_axis(status, sup.support, reasons)
+            continue
+        score = float(ab.reference.score(q)[0])
+        valid_names = {n for n in AXIS_FEATURES[axis] if fs.get_value(n) is not None}
+        profile[axis.value] = {
+            "score": int(round(score)),
+            "interval_90": [int(math.floor(interval[0])), int(math.ceil(interval[1]))],
+            "status": status.value,
+            "support": "validated" if ab.gate_passed else "research_only",
+            "literal_evidence": literal_evidence(ab.model.feature_contributions(x), valid_names),
+            "reason_codes": reasons,
+            "interval_basis": basis,
+        }
+        percentiles[axis.value] = score
+
+    n_abstained = sum(1 for v in profile.values() if v["score"] is None)
+    if n_abstained > policy.max_abstained_axes:
+        status = "profile_not_supported"
+        for v in profile.values():
+            if v["score"] is not None:
+                v.update(score=None, interval_90=None, literal_evidence=[],
+                         reason_codes=v["reason_codes"] + ["profile_not_supported"])
+        percentiles = {}
+    elif n_abstained == 0:
+        status = "complete"
+    else:
+        status = "complete_with_abstentions"
+
+    sensory = None
+    if percentiles:
+        ev = dict(percentiles)
+        for comp, feat in DENSITY_SOURCES.items():
+            v = fs.get_value(feat)
+            ref = (bundle.feature_reference if bundle else {}).get(feat)
+            if v is not None and ref:
+                ev[comp] = _percentile(ref, v)
+        sensory = describe(Evidence(ev)).to_api()
+    base.update(status=status, profile=profile, sensory_language=sensory)
+    if include_features:
+        base["features"] = fs.to_dict()
+    return base
