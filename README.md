@@ -114,6 +114,31 @@ Run the tests:
 pytest
 ```
 
+## Web app
+
+`web/app.py` is a FastAPI app with a one-page front end (`web/index.html`),
+deployable on Vercel as is (`[tool.vercel]` in `pyproject.toml`, limits in
+`vercel.json`).
+
+- The browser decodes the file and resamples it to 22.05 kHz before upload.
+- With a **private Vercel Blob store** connected (`BLOB_READ_WRITE_TOKEN`),
+  full tracks up to 12 min are uploaded with a short-lived scoped token,
+  analysed once and deleted.
+- Without one, a mono excerpt of up to ~99 s is sent in the request body
+  (4.5 MB limit) and the full-track axis is reported out of scope.
+- Until a listener-trained bundle is released, every axis abstains and the
+  page shows the evidence layer per axis.
+
+Run locally:
+
+```bash
+pip install -e ".[dev]" uvicorn
+uvicorn web.app:app --reload
+```
+
+API: `GET /api/health`, `POST /api/upload-token`, `POST /api/analyze`,
+`POST /api/analyze-direct`; schema at `/api/docs`.
+
 ## What happens to an input
 
 1. **Admission** — recorded rights, full master, 45 s–12 min, ≥80% music,
