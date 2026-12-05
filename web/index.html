@@ -38,34 +38,34 @@
   <form id="f">
     <label class="pick card">
       <input id="file" type="file" accept="audio/*">
-      <b id="fname">Choose a track</b>
-      <small>45 s – 12 min · wav, mp3, flac, m4a</small>
+      <b id="fname">+ Track</b>
+      <small>45s – 12m</small>
     </label>
-    <label class="check"><input id="rights" type="checkbox"> I hold the rights to this recording</label>
+    <label class="check"><input id="rights" type="checkbox"> I own the rights</label>
     <button id="go" class="btn primary" type="submit" disabled>Analyse</button>
     <div id="status"></div>
   </form>
 
   <section id="out" class="result" hidden></section>
 
-  <footer>Analysed once · never kept</footer>
+  <footer>Not stored</footer>
 </main>
 
 <script>
 const SR = 22050;
 const AXES = [
-  ["rhythm_meter", "Rhythm & meter", "rhythm"],
-  ["harmony_tonality", "Harmony & tonality", "harmony"],
-  ["melody_voice_leading", "Melody & voice-leading", "melody"],
-  ["texture_arrangement", "Texture & arrangement", "texture"],
-  ["timbre_sound_design", "Timbre & sound design", "timbre"],
-  ["form_repetition", "Form & repetition", "form"],
-  ["dynamics_expression", "Dynamics & expression", "dynamics"],
+  ["rhythm_meter", "Rhythm", "rhythm"],
+  ["harmony_tonality", "Harmony", "harmony"],
+  ["melody_voice_leading", "Melody", "melody"],
+  ["texture_arrangement", "Texture", "texture"],
+  ["timbre_sound_design", "Timbre", "timbre"],
+  ["form_repetition", "Form", "form"],
+  ["dynamics_expression", "Dynamics", "dynamics"],
 ];
 const STATUS = {
-  complete: "Scored", lower_confidence: "Lower confidence", insufficient_evidence: "Not enough evidence",
-  out_of_distribution: "Unusual input", interval_too_wide: "Too uncertain", slice_uncalibrated: "Not calibrated",
-  mnar_sensitive: "Unstable", out_of_scope: "Out of scope", dependency_unavailable: "No model yet",
+  complete: "✓", lower_confidence: "~ low confidence", insufficient_evidence: "✕ thin evidence",
+  out_of_distribution: "⚠ unusual", interval_too_wide: "~ unsure", slice_uncalibrated: "~ uncalibrated",
+  mnar_sensitive: "~ unstable", out_of_scope: "full track only", dependency_unavailable: "◷ not trained",
 };
 const $ = (id) => document.getElementById(id);
 const say = (t, err = false) => { $("status").textContent = t; $("status").className = err ? "err" : ""; };
@@ -75,7 +75,7 @@ let health = null;
 fetch("/api/health").then((r) => r.json()).then((h) => (health = h)).catch(() => {});
 
 function ready() { $("go").disabled = !($("file").files.length && $("rights").checked); }
-$("file").addEventListener("change", () => { const f = $("file").files[0]; $("fname").textContent = f ? f.name : "Choose a track"; ready(); });
+$("file").addEventListener("change", () => { const f = $("file").files[0]; $("fname").textContent = f ? f.name : "+ Track"; ready(); });
 $("rights").addEventListener("change", ready);
 
 async function decode(file) {
@@ -118,7 +118,7 @@ async function postJSON(url, body) {
 
 async function fullTrack(buf) {
   const audio = wav(await resample(buf, Math.min(2, buf.numberOfChannels), 720));
-  say("Uploading…");
+  say("↑");
   const t = await postJSON("/api/upload-token", { type: "blob.generate-client-token", payload: {} });
   const put = await fetch(`https://vercel.com/api/blob/?pathname=${encodeURIComponent(t.pathname)}`, {
     method: "PUT", body: audio,
@@ -126,15 +126,15 @@ async function fullTrack(buf) {
                "x-vercel-blob-access": "private", "x-content-type": "audio/wav", "x-content-length": String(audio.size) },
   });
   const blob = await put.json().catch(() => ({}));
-  if (!put.ok || !blob.url) throw new Error((blob.error && blob.error.message) || "Upload failed");
-  say("Analysing… about a minute");
+  if (!put.ok || !blob.url) throw new Error((blob.error && blob.error.message) || "✕ upload");
+  say("◷ ~1 min");
   return postJSON("/api/analyze", { url: blob.url, rights_confirmed: true, full_track: true, research: !!CODE });
 }
 
 async function excerpt(buf) {
   const maxS = Math.floor(((health ? health.direct_max_bytes : 4.4e6) - 44) / (SR * 2));
   const audio = wav(await resample(buf, 1, maxS));
-  say("Analysing excerpt…");
+  say("◷ excerpt");
   const r = await fetch(`/api/analyze-direct?rights_confirmed=1${CODE ? "&research=1" : ""}`, { method: "POST", headers: { "content-type": "audio/wav", ...CODE_H }, body: audio });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
@@ -145,10 +145,10 @@ $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("go").disabled = true; $("out").hidden = true;
   try {
-    say("Reading audio…");
+    say("…");
     const buf = await decode($("file").files[0]);
-    if (buf.duration < 45) throw new Error("Track is shorter than 45 s");
-    if (buf.duration > 720) throw new Error("Track is longer than 12 min");
+    if (buf.duration < 45) throw new Error("✕ under 45s");
+    if (buf.duration > 720) throw new Error("✕ over 12m");
     const res = health && health.full_track_uploads ? await fullTrack(buf) : await excerpt(buf);
     render(res); say("");
   } catch (err) {
@@ -164,9 +164,9 @@ function fmt(v) {
 
 function render(r) {
   const out = $("out"); out.innerHTML = ""; out.hidden = false;
-  const label = { complete: ["Profile complete", "ok"], complete_with_abstentions: ["Partly scored", ""],
-                  profile_not_supported: ["Scores withheld · no listener-trained model yet", ""],
-                  rejected: ["Not admitted", "bad"] }[r.status] || [nice(r.status), ""];
+  const label = { complete: ["✓ Complete", "ok"], complete_with_abstentions: ["◐ Partial", ""],
+                  profile_not_supported: ["◷ Not trained yet", ""],
+                  rejected: ["✕ Not admitted", "bad"] }[r.status] || [nice(r.status), ""];
   const head = document.createElement("div");
   head.innerHTML = `<span class="badge ${label[1]}">${esc(label[0])}</span>`;
   out.append(head);
@@ -174,10 +174,10 @@ function render(r) {
   const t = (r.admission && r.admission.technical) || {};
   const facts = document.createElement("div"); facts.className = "facts";
   facts.innerHTML = [
-    ["Length", r.input ? `${Math.round(r.input.duration_s)} s` : "—"],
-    ["Loudness", t.integrated_lufs != null ? `${fmt(t.integrated_lufs)} LUFS` : "—"],
-    ["Music", t.music_fraction != null ? `${Math.round(t.music_fraction * 100)}%` : "—"],
-    ["Scope", r.input && !r.input.full_track ? "excerpt" : "full track"],
+    ["⏱", r.input ? `${Math.floor(r.input.duration_s / 60)}:${String(Math.round(r.input.duration_s % 60)).padStart(2, "0")}` : "—"],
+    ["LUFS", t.integrated_lufs != null ? fmt(t.integrated_lufs) : "—"],
+    ["♪", t.music_fraction != null ? `${Math.round(t.music_fraction * 100)}%` : "—"],
+    ["", r.input && !r.input.full_track ? "excerpt" : "full"],
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
   out.append(facts);
 
@@ -194,17 +194,17 @@ function render(r) {
     const scored = a.score !== null && a.score !== undefined;
     const card = document.createElement("div"); card.className = "axis card";
     const iv = scored && a.interval_90 ? ` <span class="sub">${Math.round(a.interval_90[0])}–${Math.round(a.interval_90[1])}</span>` : "";
-    card.innerHTML = `<h3>${name}</h3><div class="score ${scored ? "" : "none"}">${scored ? Math.round(a.score) + iv : esc(STATUS[a.status] || nice(a.status))}</div>`;
+    card.innerHTML = `<h3>${name}</h3><div class="score ${scored ? "" : "none"}">${scored ? Math.round(a.score) + iv : esc(STATUS[a.status] || (a.status ? nice(a.status) : "—"))}</div>`;
     const re = a.research_estimate;
     if (re && re.score != null) {
       const x = document.createElement("div"); x.className = "sub";
-      x.textContent = `Test estimate ${Math.round(re.score)}` + (re.interval_90 ? ` (${Math.round(re.interval_90[0])}–${Math.round(re.interval_90[1])})` : "") + (re.ood_score > re.ood_threshold ? " · unusual track" : "");
+      x.textContent = `test ${Math.round(re.score)}` + (re.interval_90 ? ` · ${Math.round(re.interval_90[0])}–${Math.round(re.interval_90[1])}` : "") + (re.ood_score > re.ood_threshold ? " · ⚠ unusual" : "");
       card.append(x);
     }
     const ev = feats.filter((f) => (f.extractor_version || "").startsWith(prefix + "-"));
     if (ev.length) {
       const d = document.createElement("details");
-      d.innerHTML = `<summary>Evidence · ${ev.filter((f) => f.validity).length}/${ev.length}</summary>` +
+      d.innerHTML = `<summary>≡ ${ev.filter((f) => f.validity).length}/${ev.length}</summary>` +
         `<div class="ev">${ev.map((f) => `<div>${esc(nice(f.name))}<span>${f.validity ? esc(fmt(f.value) + " " + (f.unit || "")) : "— " + esc(nice((f.reason_codes || [])[0] || ""))}</span></div>`).join("")}</div>`;
       card.append(d);
     }

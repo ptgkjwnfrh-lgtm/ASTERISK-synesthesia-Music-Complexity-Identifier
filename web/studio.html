@@ -24,6 +24,12 @@
   .row input { max-width:110px; }
   .card.list { justify-items:stretch; gap:0; padding:4px 14px; }
   #report { gap:10px; }
+  .btn.off { opacity:.35; pointer-events:none; }
+  .player [data-play] { font:400 15px/1 system-ui, sans-serif; letter-spacing:0; padding:9px 18px; }
+  .item.line { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; }
+  .item.line .btn { padding:6px 9px; }
+  .prompt details { margin-top:6px; }
+  .prompt summary { font-size:13px; }
 </style>
 </head>
 <body>
@@ -49,48 +55,46 @@
   <!-- RATE -->
   <section id="rate" hidden>
     <div class="chips" id="axisChips"></div>
-    <div class="prompt"><p id="prompt"></p><p class="dim small" id="notThis"></p></div>
+    <div class="prompt"><p class="label" id="prompt"></p><p class="dim small" id="notThis"></p><details><summary>ⓘ</summary><p class="dim small" id="fullPrompt"></p></details></div>
     <div class="pair">
       <div class="card"><b class="side">A</b><audio id="audA" preload="none"></audio>
-        <div class="player" data-for="audA"><button class="btn primary small" data-play>Play</button><div class="bar"><i></i></div><span class="time">0:00</span></div>
-        <label class="check"><input type="checkbox" id="knewA"> I know it</label></div>
+        <div class="player" data-for="audA"><button class="btn primary small" data-play aria-label="Play">▶</button><div class="bar"><i></i></div><span class="time">0:00</span></div>
+        <label class="check"><input type="checkbox" id="knewA"> Known</label></div>
       <div class="card"><b class="side">B</b><audio id="audB" preload="none"></audio>
-        <div class="player" data-for="audB"><button class="btn primary small" data-play>Play</button><div class="bar"><i></i></div><span class="time">0:00</span></div>
-        <label class="check"><input type="checkbox" id="knewB"> I know it</label></div>
+        <div class="player" data-for="audB"><button class="btn primary small" data-play aria-label="Play">▶</button><div class="bar"><i></i></div><span class="time">0:00</span></div>
+        <label class="check"><input type="checkbox" id="knewB"> Known</label></div>
     </div>
-    <p class="label dim" id="listenHint">Listen to both</p>
+    <p class="label dim" id="listenHint"></p>
     <div class="answers">
-      <button class="btn" data-ans="a_more" disabled>A more</button>
-      <button class="btn" data-ans="about_same" disabled>Same</button>
-      <button class="btn" data-ans="b_more" disabled>B more</button>
+      <button class="btn" data-ans="a_more" disabled>A +</button>
+      <button class="btn" data-ans="about_same" disabled>=</button>
+      <button class="btn" data-ans="b_more" disabled>B +</button>
     </div>
-    <button class="btn ghost small" data-ans="cannot_judge">Can't judge</button>
+    <button class="btn ghost small" data-ans="cannot_judge">Skip</button>
     <div class="msg" id="rateMsg"></div>
   </section>
 
   <!-- LIBRARY -->
   <section id="library" hidden>
-    <p class="dim small" id="libStats"></p>
-    <label class="check"><input type="checkbox" id="libRights"> I hold the rights to these recordings</label>
-    <label class="btn primary" for="libFiles" id="libPick">Add tracks</label>
+    <label class="check"><input type="checkbox" id="libRights"> I own the rights</label>
+    <label class="btn primary off" for="libFiles" id="libPick">+ Add</label>
     <input id="libFiles" type="file" accept="audio/*" multiple hidden>
     <div class="list" id="libProgress"></div>
-    <details><summary>All tracks</summary><div class="list" id="libList"></div></details>
+    <details><summary id="libSum">Tracks</summary><div class="list" id="libList"></div></details>
   </section>
 
   <!-- TRAIN -->
   <section id="train" hidden>
-    <button class="btn primary" id="trainBtn">Train now</button>
+    <button class="btn primary" id="trainBtn">Train</button>
     <div class="msg" id="trainMsg"></div>
     <div id="report" class="list"></div>
   </section>
 
   <!-- PLAN -->
   <section id="plan" hidden>
-    <p class="label dim">Simulated listeners</p>
-    <div class="row">
+        <div class="row">
       <label class="label dim">Tracks<input id="pTracks" type="number" value="200" min="40" max="1500"></label>
-      <label class="label dim">Listeners<input id="pListeners" type="number" value="4" min="1" max="200"></label>
+      <label class="label dim">People<input id="pListeners" type="number" value="4" min="1" max="200"></label>
       <label class="label dim">Per track<input id="pDegree" type="number" value="20" min="2" max="80"></label>
     </div>
     <button class="btn primary" id="planBtn">Simulate</button>
@@ -100,14 +104,23 @@
 
   <!-- TEST -->
   <section id="test" hidden>
-    <p class="dim small">Any track · latest model · test estimates shown</p>
-    <a class="btn primary" href="/">Open analyser</a>
+    <a class="btn primary" href="/">Analyser ↗</a>
   </section>
 </main>
 
 <script>
 const AXES = [["rhythm_meter","Rhythm"],["harmony_tonality","Harmony"],["melody_voice_leading","Melody"],["texture_arrangement","Texture"],["timbre_sound_design","Timbre"],["form_repetition","Form"],["dynamics_expression","Dynamics"]];
 const AXIS_NAME = Object.fromEntries(AXES);
+const SHORT = {
+  rhythm_meter: ["Rhythm · less predictable · more layered", ["tempo", "note count"]],
+  harmony_tonality: ["Chords · less predictable · more varied", ["chord count"]],
+  melody_voice_leading: ["Melody · less predictable · more varied", ["pitch height"]],
+  texture_arrangement: ["Parts · more independent layers", ["loudness", "instrument count"]],
+  timbre_sound_design: ["Sound · more varied · more movement", ["mix quality"]],
+  form_repetition: ["Structure · more developed, whole track", ["length", "section count"]],
+  dynamics_expression: ["Intensity · more varied levels · accents", ["volume"]],
+};
+const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, "0")}`;
 const MIN_LISTEN = 8;      // seconds of each recording before answering
 const FORM_LISTEN = 45;    // form needs longer listening
 const $ = (id) => document.getElementById(id);
@@ -128,7 +141,7 @@ const say = (id, t, err = false) => { $(id).textContent = t; $(id).className = "
 // ------------------------------------------------------------------ login and tabs
 async function enter() {
   S.name = $("name").value.trim(); S.code = $("code").value.trim();
-  if (!S.name) return say("loginMsg", "Pick a name", true);
+  if (!S.name) return say("loginMsg", "Name?", true);
   try { S.role = (await api("/api/studio/login", { method: "POST", json: { code: S.code } })).role; }
   catch (e) { return say("loginMsg", e.message, true); }
   store.set("name", S.name); store.set("code", S.code);
@@ -136,7 +149,7 @@ async function enter() {
 }
 async function start() {
   S.cfg = await fetch("/api/studio/config").then((r) => r.json());
-  if (!S.cfg.enabled) { $("login").hidden = false; say("loginMsg", "The studio is not set up yet", true); return; }
+  if (!S.cfg.enabled) { $("login").hidden = false; say("loginMsg", "Studio off", true); return; }
   $("login").hidden = true; $("tabs").hidden = false;
   $("who").textContent = `${S.name} · ${S.role === "owner" ? "owner" : "listener"}`;
   document.querySelectorAll("[data-owner]").forEach((b) => (b.hidden = S.role !== "owner"));
@@ -168,16 +181,16 @@ async function initRate() {
       const a = $(pl.dataset.for), btn = pl.querySelector("[data-play]"), bar = pl.querySelector(".bar"), fill = bar.querySelector("i"), tm = pl.querySelector(".time");
       const t = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
       btn.addEventListener("click", () => { if (a.paused) { for (const o of [$("audA"), $("audB")]) if (o !== a) o.pause(); a.play().catch(() => {}); } else a.pause(); });
-      a.addEventListener("play", () => (btn.textContent = "Pause"));
-      a.addEventListener("pause", () => (btn.textContent = "Play"));
-      a.addEventListener("emptied", () => { btn.textContent = "Play"; fill.style.width = "0"; tm.textContent = "0:00"; });
+      a.addEventListener("play", () => (btn.textContent = "❚❚"));
+      a.addEventListener("pause", () => (btn.textContent = "▶"));
+      a.addEventListener("emptied", () => { btn.textContent = "▶"; fill.style.width = "0"; tm.textContent = "0:00"; });
       a.addEventListener("timeupdate", () => { const d = a.duration || 0; fill.style.width = d ? `${(100 * a.currentTime) / d}%` : "0"; tm.textContent = d ? `${t(a.currentTime)} / ${t(d)}` : t(a.currentTime); });
       bar.addEventListener("click", (e) => { if (!a.duration) return; const r = bar.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * a.duration; });
     });
     rateReady = true;
   }
   try { S.tracks = (await api("/api/studio/tracks")).tracks; } catch (e) { return say("rateMsg", e.message, true); }
-  if (S.tracks.length < 2) { say("rateMsg", "Not enough tracks yet"); return; }
+  if (S.tracks.length < 2) { say("rateMsg", "Need 2+ tracks"); return; }
   nextPair(); flush();
 }
 function hist() { return store.get(`hist.${S.name}`, []); }
@@ -211,8 +224,9 @@ function choosePair() {
 function nextPair() {
   document.querySelectorAll("#axisChips .chip").forEach((c) => c.classList.toggle("on", c.dataset.axis === S.axis));
   const r = S.cfg.rubrics[S.axis];
-  $("prompt").textContent = r.prompt;
-  $("notThis").textContent = "Not about: " + r.not_this.join(" · ");
+  $("prompt").textContent = SHORT[S.axis][0];
+  $("notThis").textContent = ["quality", "difficulty", "liking", ...SHORT[S.axis][1]].map((x) => ("✕ " + x).replace(/ /g, "\u00a0")).join("  ");
+  $("fullPrompt").textContent = r.prompt + " Not: " + r.not_this.join(" · ") + ".";
   S.pair = choosePair(); S.played = { A: 0, B: 0 }; S.t0 = Date.now();
   const k = encodeURIComponent(S.code);
   for (const [el, id] of [["audA", S.pair.a], ["audB", S.pair.b]]) { $(el).pause(); $(el).src = `/api/studio/audio/${id}?k=${k}`; }
@@ -223,7 +237,7 @@ function gate() {
   const need = S.axis === "form_repetition" ? FORM_LISTEN : MIN_LISTEN;
   const ok = S.played.A >= need && S.played.B >= need;
   document.querySelectorAll(".answers [data-ans]").forEach((b) => (b.disabled = !ok));
-  $("listenHint").textContent = ok ? "Which has more?" : `Listen to at least ${need} s of each`;
+  $("listenHint").textContent = ok ? "Which has more?" : `▶ ${need}s each · A ${Math.min(need, Math.floor(S.played.A))} · B ${Math.min(need, Math.floor(S.played.B))}`;
 }
 function answer(outcome) {
   const item = { axis: S.axis, a: S.pair.a, b: S.pair.b, outcome, pair_type: S.pair.type, rt_ms: Date.now() - S.t0,
@@ -244,12 +258,12 @@ async function flush() {
     await api("/api/studio/judgements", { method: "POST", json: { rater: S.name, items: batch }, keepalive: true });
     const rest = store.get("queue", []).filter((x) => !batch.some((b) => b.client_id === x.client_id));
     store.set("queue", rest); status();
-  } catch (e) { say("rateMsg", "Saved on this device, will send later", true); }
+  } catch (e) { say("rateMsg", "Offline · saved", true); }
 }
 function status() {
   const mine = hist().filter((h) => h.axis === S.axis).length;
   const waiting = store.get("queue", []).length;
-  say("rateMsg", `${mine} rated on ${AXIS_NAME[S.axis]}${waiting ? ` · ${waiting} waiting to send` : ""}`);
+  say("rateMsg", `${mine} rated${waiting ? ` · ${waiting} unsent` : ""}`);
 }
 document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
 document.addEventListener("keydown", (e) => {
@@ -266,19 +280,20 @@ async function loadLibrary() {
     const lib = await api("/api/studio/library");
     const n = lib.tracks.length, splits = {};
     for (const t of lib.tracks) splits[t.split] = (splits[t.split] || 0) + 1;
-    $("libStats").textContent = `${n} tracks · ` + ["train", "validation", "calibration", "challenge"].map((s) => `${s} ${splits[s] || 0}`).join(" · ");
-    $("libList").innerHTML = lib.tracks.map((t) => `<div class="item"><span>${esc(t.title)}</span>
-      <span class="dim small">${Math.round(t.duration_s)} s · ${t.split}${t.family !== t.id ? " · alternate version" : ""} · ${t.valid_features} measurements</span>
-      <button class="btn ghost small" data-del="${t.id}">Remove</button></div>`).join("") +
-      lib.rejected.map((r) => `<div class="item"><span class="bad">${esc(r.title)}</span><span class="dim small">not admitted · ${esc((r.admission.reasons || []).join(", ").replace(/_/g, " "))}</span></div>`).join("");
-  } catch (e) { $("libStats").textContent = e.message; }
+    $("libSum").textContent = `Tracks (${n})`;
+    $("libList").innerHTML = lib.tracks.map((t) => `<div class="item line"><span>${esc(t.title)}</span>
+      <span class="dim small">${mmss(t.duration_s)}${t.family !== t.id ? " · alt" : ""}</span>
+      <button class="btn ghost small" data-del="${t.id}" aria-label="Remove">✕</button></div>`).join("") +
+      lib.rejected.map((r) => `<div class="item"><span class="bad">${esc(r.title)}</span><span class="dim small">✕ ${esc((r.admission.reasons || []).join(" · ").replace(/_/g, " "))}</span></div>`).join("");
+  } catch (e) { $("libSum").textContent = e.message; }
 }
+$("libRights").addEventListener("change", () => $("libPick").classList.toggle("off", !$("libRights").checked));
 $("libList").addEventListener("click", async (e) => {
-  const id = e.target.dataset.del; if (!id || !confirm("Remove this track? Its ratings stay but will no longer be used.")) return;
+  const id = e.target.dataset.del; if (!id || !confirm("Remove?")) return;
   await api(`/api/studio/track/${id}/delete`, { method: "POST" }); loadLibrary();
 });
 $("libFiles").addEventListener("change", async () => {
-  if (!$("libRights").checked) { alert("Confirm you hold the rights first."); $("libFiles").value = ""; return; }
+  if (!$("libRights").checked) { $("libFiles").value = ""; return; }
   const files = [...$("libFiles").files]; $("libFiles").value = "";
   for (const f of files) await addTrack(f);
   loadLibrary();
@@ -304,18 +319,18 @@ async function addTrack(file) {
   const row = document.createElement("div"); row.className = "item"; $("libProgress").prepend(row);
   const set = (t, cls = "dim") => (row.innerHTML = `<span>${esc(file.name)}</span><span class="small ${cls}">${esc(t)}</span>`);
   try {
-    set("Reading…");
+    set("…");
     const raw = await file.arrayBuffer();
     const ext = (file.name.split(".").pop() || "").toLowerCase();
     const b = await api("/api/studio/track/begin", { method: "POST", json: { sha256: await sha256(raw), rights: true, ext } });
-    if (b.exists) return set("Already in the library", "ok");
+    if (b.exists) return set("✓ already in", "ok");
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = await ctx.decodeAudioData(raw.slice(0)); ctx.close();
-    if (buf.duration > 720) return set("Longer than 12 min, skipped", "bad");
+    if (buf.duration > 720) return set("✕ over 12 min", "bad");
     const off = new OfflineAudioContext(Math.min(2, buf.numberOfChannels), Math.ceil(buf.duration * SR), SR);
     const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0);
     const analysis = wav(await off.startRendering());
-    set("Uploading…");
+    set("↑");
     const play = new Blob([raw], { type: b.play_type });
     if (b.mode === "blob") {
       await putBlob(b.play_path, b.play_token, b.store_id, play, b.play_type);
@@ -324,11 +339,11 @@ async function addTrack(file) {
       await api(`/api/studio/track/${b.id}/local/play?ext=${ext}`, { method: "PUT", body: play });
       await api(`/api/studio/track/${b.id}/local/wav`, { method: "PUT", body: analysis });
     }
-    set("Measuring… about a minute");
+    set("◷ ~1 min");
     const title = file.name.replace(/\.[^.]+$/, "");
     const r = await api(`/api/studio/track/${b.id}/finish`, { method: "POST", json: { title, ext, uploader: S.name } });
-    if (!r.admitted) return set("Not admitted · " + r.reasons.join(", ").replace(/_/g, " "), "bad");
-    set(`Added · ${r.valid_features}/${r.total_features} measurements${r.same_as ? " · alternate version of a track already here" : ""}`, "ok");
+    if (!r.admitted) return set("✕ " + r.reasons.join(" · ").replace(/_/g, " "), "bad");
+    set(`✓ added${r.same_as ? " · alt" : ""}`, "ok");
   } catch (e) { set(e.message || String(e), "bad"); }
 }
 
@@ -336,34 +351,34 @@ async function addTrack(file) {
 const pct = (v) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const num = (v, d = 2) => (v == null ? "—" : (+v).toFixed(d));
 function renderReport(r) {
-  if (!r || !r.trained_at) { $("report").innerHTML = `<p class="dim">Not trained yet.</p>`; return; }
+  if (!r || !r.trained_at) { $("report").innerHTML = `<p class="dim">Not trained</p>`; return; }
   const ax = r.axes || {};
   const ready = Object.values(ax).filter((a) => a.gates_passed).length;
   const when = (r.trained_at || "").replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d).*/, "$1-$2-$3T$4:$5:00Z");
-  let html = `<div class="stats"><div><b>${r.tracks}</b><span class="dim small">tracks</span></div><div><b>${r.raters}</b><span class="dim small">listeners</span></div>
-    <div><b>${r.judgements_total ?? "—"}</b><span class="dim small">ratings</span></div><div><b>${ready}/7</b><span class="dim small">axes passing</span></div></div>
-    <p class="dim small">Last trained ${esc(new Date(when).toLocaleString())}</p>`;
-  const rating = (x) => /judgement/.test(x);
+  let html = `<div class="stats"><div><b>${r.tracks}</b><span>tracks</span></div><div><b>${r.raters}</b><span>people</span></div>
+    <div><b>${r.judgements_total ?? "—"}</b><span>ratings</span></div><div><b>${ready}/7</b><span>ready</span></div></div>
+    <p class="dim small">↻ ${esc(new Date(when).toLocaleString([], { dateStyle: "short", timeStyle: "short" }))}</p>`;
+  const rating = (x) => /ratings|pairs/.test(x);
   const shared = [...new Set(Object.values(ax).flatMap((a) => (a.trained ? [] : (a.need || []).filter((x) => !rating(x)))))];
-  if (shared.length) html += `<div class="card"><h2>Still needed</h2>` + shared.map((x) => `<span class="dim small">${esc(x.replace(/^at least /, ""))}</span>`).join("") + `</div>`;
+  if (shared.length) html += `<div class="card"><h2>Need</h2>` + shared.map((x) => `<span class="dim small">${esc(x)}</span>`).join("") + `</div>`;
   let rows = "";
   for (const [k, n] of AXES) {
     const a = ax[k]; if (!a) continue;
     const c = a.counts || {};
     if (!a.trained) {
-      const need = (a.need || []).filter(rating).map((x) => x.replace(/(usable )?judgements/, "ratings").replace(/^at least /, ""));
-      rows += `<div class="item"><span class="label">${n}</span><span class="dim small">${c.judgements || 0} ratings · ${c.raters || 0} listeners${need.length ? " · needs " + esc(need.join(", ")) : ""}</span></div>`;
+      const need = (a.need || []).filter(rating);
+      rows += `<div class="item"><span class="label">${n}</span><span class="dim small">${esc(need.join(" · ") || "✓")}</span></div>`;
       continue;
     }
-    html += `<div class="card"><h2>${n}</h2><span class="dim small">${c.judgements || 0} ratings · ${c.raters || 0} listeners · ${c.tracks_rated || 0} tracks</span>
-        <span class="${a.gates_passed ? "ok" : "dim"}">${a.gates_passed ? "Passes every check" : "Not ready to release"}</span>
-        <div class="stats"><div><b>${pct(a.agreement)}</b><span class="dim small">listeners repeat themselves</span></div>
-        <div><b>${num(a.rank_vs_listeners)}</b><span class="dim small">model vs listeners</span></div>
-        <div><b>${pct(a.accuracy_model)}</b><span class="dim small">model picks right<br>(simple: ${pct(a.accuracy_baseline)})</span></div>
-        <div><b>${a.median_width == null ? "—" : Math.round(a.median_width)}</b><span class="dim small">typical range width</span></div></div>
-        <details><summary>${(a.checks || []).filter((x) => x.passed).length}/${(a.checks || []).length} checks</summary><div class="list">` +
+    html += `<div class="card"><h2>${n}</h2><span class="dim small">${c.judgements || 0} ratings · ${c.raters || 0} people</span>
+        <span class="${a.gates_passed ? "ok" : "bad"}">${a.gates_passed ? "✓ ready" : "✕ not ready"}</span>
+        <div class="stats"><div><b>${pct(a.agreement)}</b><span>repeat</span></div>
+        <div><b>${num(a.rank_vs_listeners)}</b><span>vs people</span></div>
+        <div><b>${pct(a.accuracy_model)}</b><span>right · base ${pct(a.accuracy_baseline)}</span></div>
+        <div><b>±${a.median_width == null ? "—" : Math.round(a.median_width / 2)}</b><span>range</span></div></div>
+        <details><summary>${(a.checks || []).filter((x) => x.passed).length}/${(a.checks || []).length} ✓</summary><div class="list">` +
         (a.checks || []).map((x) => `<div class="item"><span class="${x.passed ? "ok" : "bad"}">${x.passed ? "✓" : "✗"} ${esc(x.name)}</span>
-          <span class="dim small">${x.missing ? "no evidence yet" : `${esc(fmt(x.value))} · needs ${esc(fmt(x.threshold))}`}</span></div>`).join("") + `</div></details></div>`;
+          <span class="dim small">${x.missing ? "—" : `${esc(fmt(x.value))} → ${esc(fmt(x.threshold))}`}</span></div>`).join("") + `</div></details></div>`;
   }
   if (rows) html += `<div class="card list">${rows}</div>`;
   $("report").innerHTML = html;
@@ -371,22 +386,22 @@ function renderReport(r) {
 function fmt(v) { if (v == null) return "—"; if (typeof v === "boolean") return v ? "yes" : "no"; if (Array.isArray(v)) return v.map(fmt).join("–"); if (typeof v === "number") return (+v.toPrecision(3)).toString(); if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${k} ${fmt(x)}`).join(", "); return String(v); }
 async function loadReport() { try { renderReport(await api("/api/studio/report")); } catch (e) { say("trainMsg", e.message, true); } }
 $("trainBtn").addEventListener("click", async () => {
-  $("trainBtn").disabled = true; say("trainMsg", "Training… up to a few minutes");
-  try { const r = await api("/api/studio/train", { method: "POST", json: {} }); renderReport(r); say("trainMsg", `Done in ${r.seconds} s`); }
+  $("trainBtn").disabled = true; say("trainMsg", "◷");
+  try { const r = await api("/api/studio/train", { method: "POST", json: {} }); renderReport(r); say("trainMsg", `✓ ${r.seconds}s`); }
   catch (e) { say("trainMsg", e.message, true); } finally { $("trainBtn").disabled = false; }
 });
 
 // ------------------------------------------------------------------ plan
 $("planBtn").addEventListener("click", async () => {
-  $("planBtn").disabled = true; say("planMsg", "Simulating…"); $("planOut").innerHTML = "";
+  $("planBtn").disabled = true; say("planMsg", "◷"); $("planOut").innerHTML = "";
   try {
     const p = await api("/api/studio/plan", { method: "POST", json: { tracks: +$("pTracks").value, listeners: +$("pListeners").value, judgements_per_track: +$("pDegree").value } });
     const passed = p.checks.filter((c) => c.passed).length;
-    $("planOut").innerHTML = `<div class="stats"><div><b>${p.total_judgements}</b><span class="dim small">ratings per axis</span></div>
-      <div><b>${p.listening_hours} h</b><span class="dim small">listening per axis</span></div>
-      <div><b>${p.median_width == null ? "—" : Math.round(p.median_width)}</b><span class="dim small">typical range width<br>(target ≤ 30)</span></div>
-      <div><b>${num(p.rank_vs_listeners)}</b><span class="dim small">model vs listeners</span></div></div>
-      <p class="${p.gates_passed ? "ok" : "dim"}">${p.gates_passed ? "Would pass every check" : `${passed}/${p.checks.length} checks would pass`}</p>`;
+    $("planOut").innerHTML = `<div class="stats"><div><b>${p.total_judgements}</b><span>ratings / axis</span></div>
+      <div><b>${p.listening_hours}h</b><span>listening / axis</span></div>
+      <div><b>±${p.median_width == null ? "—" : Math.round(p.median_width / 2)}</b><span>range · goal ±15</span></div>
+      <div><b>${num(p.rank_vs_listeners)}</b><span>vs people</span></div></div>
+      <p class="${p.gates_passed ? "ok" : "bad"}">${p.gates_passed ? "✓ would pass" : `${passed}/${p.checks.length} ✓`}</p>`;
     say("planMsg", "");
   } catch (e) { say("planMsg", e.message, true); } finally { $("planBtn").disabled = false; }
 });

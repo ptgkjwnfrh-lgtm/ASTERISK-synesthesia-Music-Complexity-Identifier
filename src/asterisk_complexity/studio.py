@@ -137,23 +137,23 @@ def readiness(sc: StudioCorpus, axis: Axis) -> dict:
     ad = sc.axes.get(axis)
     n_tracks = len(sc.item_ids)
     if n_tracks < MIN_TRACKS:
-        need.append(f"at least {MIN_TRACKS} tracks in the library (now {n_tracks})")
+        need.append(f"tracks {n_tracks}/{MIN_TRACKS}")
     for c in Corpus:
         k = int(np.sum(sc.corpus == c.value))
         if k < MIN_PER_SPLIT:
-            need.append(f"at least {MIN_PER_SPLIT} tracks in the {c.value} split (now {k})")
+            need.append(f"{c.value} tracks {k}/{MIN_PER_SPLIT}")
     if ad is None:
-        need.append(f"at least {MIN_USABLE_JUDGEMENTS} usable judgements (now 0)")
+        need.append(f"ratings 0/{MIN_USABLE_JUDGEMENTS}")
         return {"ready": False, "need": need}
     c = ad.comps
     usable = c.outcome != Outcome.CANNOT_JUDGE
     if usable.sum() < MIN_USABLE_JUDGEMENTS:
-        need.append(f"at least {MIN_USABLE_JUDGEMENTS} usable judgements (now {int(usable.sum())})")
+        need.append(f"ratings {int(usable.sum())}/{MIN_USABLE_JUDGEMENTS}")
     for split, k_min in MIN_WITHIN.items():
         m = sc.corpus == split.value
         k = int(np.sum(m[c.i] & m[c.j] & usable))
         if k < k_min:
-            need.append(f"at least {k_min} judgements between two {split.value} tracks (now {k})")
+            need.append(f"{split.value} pairs {k}/{k_min}")
     return {"ready": not need, "need": need}
 
 
@@ -186,25 +186,25 @@ def train_studio(sc: StudioCorpus, policy: Policy | None = None, *, axes=None, s
 # --------------------------------------------------------------------------- reporting
 
 GATE_LABELS = {
-    "construct.split_half_rank": "Listeners agree with each other",
-    "construct.repeat_agreement": "Listeners repeat their own answers",
-    "construct.slice_split_half": "Listeners agree within each music group",
-    "construct.posterior_predictive": "Listener model fits the answers",
-    "construct.distinct_from_quality_familiarity_proxies": "Not just measuring quality or familiarity",
-    "ranking.accuracy_over_baseline": "Model beats the best single measurement",
-    "ranking.H_minus_B_reliably_positive": "There is room above simple measurements",
-    "ranking.ceiling_fraction": "Model reaches enough of the listener ceiling",
-    "ranking.slice_ceiling_fraction": "Model reaches the ceiling in each music group",
-    "ranking.logloss_beats_baseline": "Better probabilities than the simple baseline",
-    "ranking.brier_beats_baseline": "Better calibrated than the simple baseline",
-    "ranking.no_post_hoc_exclusions": "Only planned exclusions used",
-    "calibration.coverage_90": "90% ranges really hold 90% of the time",
-    "calibration.slice_coverage": "Ranges hold for each music group",
-    "calibration.normal_width_share": "Ranges are narrow enough",
-    "calibration.selective_error_reduction": "Holding back uncertain answers cuts errors",
-    "calibration.error_monotone_in_abstention": "Errors fall as it holds back more",
-    "ood.unsupported_rejection": "Refuses inputs it cannot handle",
-    "ood.never_silently_complete": "Never silently scores unsupported input",
+    "construct.split_half_rank": "People agree",
+    "construct.repeat_agreement": "People repeat",
+    "construct.slice_split_half": "Agree per group",
+    "construct.posterior_predictive": "Fits answers",
+    "construct.distinct_from_quality_familiarity_proxies": "Not just taste",
+    "ranking.accuracy_over_baseline": "Beats one measure",
+    "ranking.H_minus_B_reliably_positive": "Room to learn",
+    "ranking.ceiling_fraction": "Near ceiling",
+    "ranking.slice_ceiling_fraction": "Ceiling per group",
+    "ranking.logloss_beats_baseline": "Sharper odds",
+    "ranking.brier_beats_baseline": "Better calibrated",
+    "ranking.no_post_hoc_exclusions": "No cherry-picking",
+    "calibration.coverage_90": "90% ranges hold",
+    "calibration.slice_coverage": "Ranges hold per group",
+    "calibration.normal_width_share": "Ranges narrow",
+    "calibration.selective_error_reduction": "Holding back helps",
+    "calibration.error_monotone_in_abstention": "Caution cuts errors",
+    "ood.unsupported_rejection": "Refuses bad input",
+    "ood.never_silently_complete": "Never fakes a score",
 }
 
 

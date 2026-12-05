@@ -150,7 +150,7 @@ environment variables:
 | `OWNER_CODE` | owner | also add/remove tracks, train, plan |
 
 - **Rate** — pick an axis, play A and B (at least 8 s each, 45 s for form),
-  answer *A has more / about the same / B has more* or *can't judge*. Pairs
+  answer *A + / = / B +* or *Skip*. Pairs
   are mostly within one split, with a few bridge, repeat and reversed pairs
   for the agreement checks. Ratings queue on the device and send in batches.
 - **Library** — add tracks you hold the rights to. Each passes admission,
