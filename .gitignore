@@ -11,3 +11,4 @@ dist/
 *.flac
 *.mp3
 !tests/fixtures/*.wav
+.vercel/
