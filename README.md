@@ -119,12 +119,17 @@ pytest
 A FastAPI app (`web/`), deployable on Vercel as is (`[tool.vercel]` in
 `pyproject.toml`, limits and schedules in `vercel.json`).
 
-- **`/` — the game.** One player, no sign-in. Play A and B (8 s each, 45 s
-  for Shape), tap *A*, *Same*, *B* or *Don't know*. The page picks the part
-  that needs taps most and keeps it for a few rounds. Pairs are mostly within
-  one split, with a few bridge, repeat and reversed pairs for the agreement
-  checks. Taps queue on the device and send in batches. A pop-up explains it
-  on first visit (`?` brings it back).
+- **`/` — "Which song is more complex?"** One player, no sign-in. A search
+  bar ("Type in your favorite song"), a + to upload an MP3, and the catalog's
+  top 100 as song cards. Pick one, then play A and B (8 s each, 45 s for
+  Shape) and tap *A*, *Same*, *B* or *Don't know*, with an optional "why" box.
+  Collection follows `docs/ANNOTATION_PROTOCOL.md`: the picked song's side is
+  randomised and logged, titles stay hidden until the answer is in (then the
+  songs are credited), every third round pairs two pool songs (within-split or
+  bridge) so the comparison graph stays connected, ~5% exact and ~5% reversed
+  repeats, and each answer logs listening time, playback share, seeks,
+  replays, glitches and familiarity. Uploaded songs are measured once and kept
+  as numbers only; their audio is deleted and never played to anyone else.
 - **`/try` — check a song.** The browser decodes the file and resamples it to
   22.05 kHz, uploads it to a private bucket with a short-lived signed URL;
   it is analysed once and deleted. Without a database, a mono excerpt of up

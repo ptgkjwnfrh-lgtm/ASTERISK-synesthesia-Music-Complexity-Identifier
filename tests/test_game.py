@@ -56,6 +56,51 @@ def test_songs_taps_and_progress(client):
     assert p["songs"] == 6 and p["taps"] == {"rhythm_meter": 3} and p["ready"] == []
 
 
+def test_note_and_details_are_kept(client):
+    ids = _seed()
+    item = {"axis": "melody_voice_leading", "a": ids[2], "b": ids[3], "outcome": "about_same", "client_id": "n1",
+            "note": "  both hum the same line  ", "pair_type": "pick-within",
+            "extra": {"seeks_a": 2, "share_b": 0.5, "picked": "a", "prompt": "plain-2", "sneaky": "x" * 999}}
+    assert client.post("/api/game/taps", json={"player": PLAYER, "items": [item]}).status_code == 200
+    t = dbm.from_env().taps()[0]
+    assert t["note"] == "both hum the same line" and t["pair_type"] == "pick-within"
+    assert t["extra"] == {"seeks_a": 2, "share_b": 0.5, "picked": "a", "prompt": "plain-2"}
+
+
+def test_list_falls_back_to_the_pool_and_ensure_checks_songs(client):
+    ids = _seed()
+    lst = client.get("/api/game/list").json()["songs"]
+    assert [s["id"] for s in lst] == ids and set(lst[0]) >= {"title", "artist", "image_url", "audio_url"}
+    assert client.get("/api/game/list?q=anything").json()["songs"] == []
+    assert client.post("/api/game/ensure", json={"ids": ids[:2]}).json() == {"ok": True}
+    assert client.post("/api/game/ensure", json={"ids": ["jamendo-999999"]}).status_code == 404
+    assert client.post("/api/game/ensure", json={"ids": ["../x"]}).status_code == 400
+
+
+def test_queued_songs_are_playable_and_measured_first(client, monkeypatch):
+    d = dbm.from_env()
+    d.upsert_song({"id": "jamendo-7", "source": "jamendo", "source_id": "7", "title": "Q", "artist": "A",
+                   "license_url": "https://creativecommons.org/licenses/by/4.0/", "audio_url": "https://x.jamendo.com/7.mp3",
+                   "status": "queued"})
+    assert [s["id"] for s in client.get("/api/game/songs").json()["songs"]] == ["jamendo-7"]
+    monkeypatch.setattr(game.catalog, "fetch_audio", lambda url: _wav(5))
+    r = game.grow(d)
+    assert r["added"][0]["id"] == "jamendo-7" and r["added"][0]["status"] == "rejected"  # 5 s is too short
+
+
+def test_player_upload_is_measured_and_not_shared(client):
+    t = client.post("/api/upload-target").json()
+    client.put(t["url"], content=_wav(70, music=True))
+    assert client.post("/api/game/upload", json={"path": t["path"], "title": "Mine"}).status_code == 400  # no rights
+    r = client.post("/api/game/upload", json={"path": t["path"], "title": "Mine", "rights_confirmed": True})
+    assert r.status_code == 200, r.text
+    sid = "upload-" + t["path"][6:38]
+    assert r.json()["id"] == sid
+    row = {s["id"]: s for s in dbm.from_env().songs(None)}[sid]
+    assert row["audio_url"] == "" and row["source"] == "upload"
+    assert sid not in {s["id"] for s in client.get("/api/game/songs").json()["songs"]}
+
+
 def test_training_with_too_little_data_explains_what_is_missing(client):
     ids = _seed()
     client.post("/api/game/taps", json={"player": PLAYER, "items": [{"axis": "rhythm_meter", "a": ids[0], "b": ids[1],

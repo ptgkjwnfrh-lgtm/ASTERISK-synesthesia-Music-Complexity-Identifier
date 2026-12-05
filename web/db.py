@@ -18,10 +18,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-SONG_COLUMNS = ("id", "source", "source_id", "title", "artist", "license_url", "page_url", "audio_url", "duration_s",
+SONG_COLUMNS = ("id", "source", "source_id", "title", "artist", "license_url", "page_url", "audio_url", "image_url", "duration_s",
                 "family", "split", "fingerprint", "features", "valid_features", "status", "reasons", "added_at")
 TAP_COLUMNS = ("player", "axis", "a", "b", "outcome", "pair_type", "rubric_version", "rt_ms", "play_a_s", "play_b_s",
-               "knew_a", "knew_b", "client_id")
+               "knew_a", "knew_b", "client_id", "note", "extra")
 BUCKET = "uploads"
 
 
@@ -33,7 +33,7 @@ class DB:
     kind = "abstract"
 
     # songs
-    def songs(self, status: str | None = "ready", columns: tuple[str, ...] = SONG_COLUMNS) -> list[dict]: ...
+    def songs(self, status: str | tuple[str, ...] | None = "ready", columns: tuple[str, ...] = SONG_COLUMNS) -> list[dict]: ...
     def song_ids(self) -> set[str]: ...
     def upsert_song(self, row: dict) -> None: ...
     def delete_song(self, song_id: str) -> None: ...
@@ -100,7 +100,9 @@ class SupabaseDB(DB):
 
     def songs(self, status="ready", columns=SONG_COLUMNS):
         q = {"select": ",".join(columns), "order": "added_at.asc"}
-        if status:
+        if isinstance(status, (tuple, list)):
+            q["status"] = f"in.({','.join(status)})"
+        elif status:
             q["status"] = f"eq.{status}"
         return self._select("songs", q)
 
@@ -121,7 +123,7 @@ class SupabaseDB(DB):
         return len(rows)
 
     def taps(self):
-        return self._select("taps", {"select": "player,axis,a,b,outcome,created_at", "order": "id.asc"})
+        return self._select("taps", {"select": "player,axis,a,b,outcome,pair_type,note,extra,created_at", "order": "id.asc"})
 
     def tap_counts(self):
         rows = self._select("taps", {"select": "axis"})
@@ -166,25 +168,29 @@ class LocalDB(DB):
         self.con.executescript("""
           create table if not exists songs (id text primary key, source text, source_id text, title text default '',
             artist text default '', license_url text default '', page_url text default '', audio_url text default '',
+            image_url text default '',
             duration_s real, family text, split text, fingerprint text, features text, valid_features int,
             status text default 'pending', reasons text default '[]', added_at real);
           create table if not exists taps (id integer primary key autoincrement, player text, axis text, a text, b text,
             outcome text, pair_type text, rubric_version text, rt_ms real, play_a_s real, play_b_s real,
-            knew_a int, knew_b int, client_id text unique, created_at real);
+            knew_a int, knew_b int, client_id text unique, note text, extra text default '{}',
+            created_at real);
           create table if not exists models (id integer primary key autoincrement, trained_at real, bundle text, report text);
         """)
 
     def _row(self, r: sqlite3.Row) -> dict:
         d = dict(r)
-        for k in ("features", "reasons", "bundle", "report"):
+        for k in ("features", "reasons", "bundle", "report", "extra"):
             if k in d and isinstance(d[k], str):
                 d[k] = json.loads(d[k])
         return d
 
     def songs(self, status="ready", columns=SONG_COLUMNS):
-        q = f"select {','.join(columns)} from songs" + (" where status = ?" if status else "") + " order by added_at"
+        st = [] if not status else [status] if isinstance(status, str) else list(status)
+        q = f"select {','.join(columns)} from songs" + (f" where status in ({','.join('?' * len(st))})" if st else "") \
+            + " order by added_at"
         with self._lock:
-            return [self._row(r) for r in self.con.execute(q, (status,) if status else ())]
+            return [self._row(r) for r in self.con.execute(q, st)]
 
     def song_ids(self):
         with self._lock:
@@ -212,12 +218,14 @@ class LocalDB(DB):
             for r in rows:
                 self.con.execute(f"insert or ignore into taps ({','.join(TAP_COLUMNS)}, created_at) "
                                  f"values ({','.join('?' * (len(TAP_COLUMNS) + 1))})",
-                                 [r.get(c) for c in TAP_COLUMNS] + [time.time()])
+                                 [json.dumps(r.get(c) or {}) if c == "extra" else r.get(c) for c in TAP_COLUMNS]
+                                 + [time.time()])
         return len(rows)
 
     def taps(self):
         with self._lock:
-            return [dict(r) for r in self.con.execute("select player,axis,a,b,outcome,created_at from taps order by id")]
+            return [self._row(r) for r in self.con.execute(
+                "select player,axis,a,b,outcome,pair_type,note,extra,created_at from taps order by id")]
 
     def tap_counts(self):
         with self._lock:

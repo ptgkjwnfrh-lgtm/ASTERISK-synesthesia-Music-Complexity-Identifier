@@ -3,10 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASTERISK synesthesia</title>
+<title>Which song is more complex?</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23000%27/%3E%3Ctext x=%2716%27 y=%2729%27 font-family=%27Helvetica,Arial%27 font-size=%2732%27 text-anchor=%27middle%27 fill=%27%23ff4136%27%3E*%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/site.css">
 <style>
+  .title { margin:0; font:400 clamp(18px, 5.6vw, 30px)/1.25 var(--mich); letter-spacing:.04em; text-transform:uppercase; text-shadow:var(--glow); max-width:560px; }
+  .title .star { color:var(--red); text-shadow:var(--glow-r); font-family:Helvetica, "Helvetica Neue", Arial, sans-serif; font-size:1.15em; margin-right:.04em; }
+  .top { display:flex; gap:10px; justify-content:center; align-items:center; margin-top:12px; }
+  /* home */
+  #home { display:grid; gap:18px; justify-items:center; width:100%; }
+  input[type=search] { width:100%; max-width:520px; padding:15px 16px; text-align:center; outline:none; font:400 13px var(--mich); letter-spacing:.06em;
+    color:var(--ink); background:var(--key); border:var(--hair) solid var(--line); border-radius:var(--r-field); -webkit-appearance:none; appearance:none; }
+  input[type=search]::placeholder { color:var(--mid); letter-spacing:.14em; text-transform:uppercase; font-size:10.5px; }
+  .add { display:grid; gap:8px; justify-items:center; }
+  .plus { display:grid; place-items:center; width:64px; height:64px; border-radius:50%; cursor:pointer; font:300 34px/1 system-ui, sans-serif;
+    color:var(--fill-ink); background:var(--fill); border:var(--hair) solid var(--fill); transition:box-shadow .2s; }
+  .plus:hover { box-shadow:0 0 0 1px var(--fill), 0 0 18px color-mix(in srgb, var(--fill) 35%, transparent); }
+  .songs { display:grid; gap:8px; width:100%; max-width:520px; }
+  .song { display:grid; grid-template-columns:64px 1fr; gap:14px; align-items:center; width:100%; padding:8px; text-align:left; cursor:pointer; color:var(--ink);
+    background:var(--sheen), var(--glass); border:var(--hair) solid var(--line); border-radius:var(--r-card); box-shadow:var(--glass-lip); font:inherit;
+    transition:border-color .2s; }
+  .song:hover, .song:focus-visible { border-color:var(--sig); outline:none; }
+  .art { width:64px; height:64px; border-radius:var(--r-key); object-fit:cover; background:var(--faint); display:grid; place-items:center; color:var(--mid); font-size:22px; }
+  .song b { display:block; font:400 12px/1.4 var(--mich); letter-spacing:.06em; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .song small { display:block; margin-top:4px; color:var(--mid); font-size:11px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .song .n { color:var(--mid); font:400 10px var(--mich); margin-right:6px; }
+  #upCard { max-width:520px; }
+  /* play */
+  #play { display:grid; gap:18px; justify-items:center; width:100%; }
+  #mine { max-width:520px; cursor:default; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; }
   .side { font:400 34px/1 var(--mich); text-shadow:var(--glow); }
   .heard .side::after { content:" ✓"; font-size:18px; color:var(--ok); text-shadow:none; vertical-align:middle; }
@@ -15,13 +40,17 @@
   .bar { position:relative; width:100%; height:18px; cursor:pointer; }
   .bar::before { content:""; position:absolute; left:0; right:0; top:50%; border-top:var(--hair) solid var(--line); }
   .bar i { position:absolute; left:0; top:calc(50% - 1px); height:2px; width:0; background:var(--ink); box-shadow:var(--glow); border-radius:2px; }
-  .credit { font-size:11px; line-height:1.4; color:var(--mid); word-break:break-word; }
-  .credit a { color:inherit; }
-  .part { font:400 12px/1 var(--mich); letter-spacing:.2em; text-transform:uppercase; color:var(--mid); }
+  .part { margin:0; font:400 12px/1 var(--mich); letter-spacing:.2em; text-transform:uppercase; color:var(--mid); }
   .q { font:400 clamp(15px, 4.4vw, 19px)/1.4 var(--mich); letter-spacing:.06em; text-transform:uppercase; text-shadow:var(--glow); max-width:520px; margin:6px 0 8px; }
   .answers { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; max-width:520px; }
   .answers .btn { padding:22px 6px; font-size:16px; }
   .answers .btn[data-ans=about_same] { font-size:11px; }
+  textarea { width:100%; max-width:520px; min-height:64px; padding:12px; resize:vertical; outline:none; text-align:center; font:400 13px/1.5 var(--body);
+    color:var(--ink); background:var(--key); border:var(--hair) solid var(--line); border-radius:var(--r-field); }
+  textarea::placeholder { color:var(--mid); font:400 10px var(--mich); letter-spacing:.14em; text-transform:uppercase; }
+  textarea:focus-visible, input[type=search]:focus-visible { outline:2px solid var(--sig); outline-offset:2px; }
+  .credit { font-size:11px; line-height:1.5; color:var(--mid); max-width:520px; word-break:break-word; }
+  .credit a { color:inherit; }
   .meter { width:100%; max-width:240px; height:6px; border-radius:6px; background:var(--faint); overflow:hidden; }
   .meter i { display:block; height:100%; width:0; background:var(--ink); box-shadow:var(--glow); border-radius:6px; transition:width .4s; }
   .meter.done i { background:var(--ok); }
@@ -40,35 +69,55 @@
 <body>
 <main>
   <header>
-    <h1 class="mark"><span class="star">*</span>ASTERISK</h1><p class="tag">which one is more tricky?</p>
-    <button class="btn ghost small" id="helpBtn" aria-label="How to play">?</button>
+    <h1 class="title"><span class="star">*</span>Which song is more complex?</h1>
+    <div class="top"><button class="btn ghost small" id="helpBtn" aria-label="How to play">?</button></div>
   </header>
 
   <dialog id="help">
     <div class="card">
       <h2>How to play</h2>
       <ol class="steps">
-        <li><b>▶</b>Press play on A.<br>Press play on B.</li>
-        <li><b>☝&#xFE0E;</b>Which one is more tricky?<br>Tap A or B.</li>
-        <li><b>=</b>Both feel the same?<br>Tap SAME.</li>
-        <li><b>?</b>Not sure? Tap DON'T KNOW.<br>That's OK!</li>
-        <li><b>★</b>Every tap teaches it.<br>It learns by itself every day.</li>
+        <li><b>⌕</b>Find a song you love.<br>Or tap + to add your own.</li>
+        <li><b>▶</b>Play A. Play B.</li>
+        <li><b>☝&#xFE0E;</b>Which one is more complex?<br>Tap A or B.</li>
+        <li><b>=</b>Same? Tap SAME.<br>Not sure? Tap DON'T KNOW.</li>
+        <li><b>✎</b>Want to say why?<br>Type it in the box.</li>
+        <li><b>★</b>Every answer teaches it.</li>
       </ol>
       <button class="btn primary" id="helpOk">Got it</button>
     </div>
   </dialog>
 
+  <!-- HOME: search, upload, song list -->
+  <section id="home">
+    <input id="q" type="search" placeholder="Type in your favorite song" autocomplete="off" enterkeyhint="search">
+    <div class="add">
+      <label class="plus" for="file" aria-label="Upload Mp3">+</label>
+      <input id="file" type="file" accept="audio/mpeg,audio/*" hidden>
+      <span class="label">Upload Mp3</span>
+    </div>
+    <div class="card" id="upCard" hidden>
+      <b class="label" id="upName"></b>
+      <label class="check"><input type="checkbox" id="upRights"> I'm allowed to use this song</label>
+      <button class="btn primary" id="upGo" disabled>Play</button>
+      <span class="dim small" id="upMsg"></span>
+    </div>
+    <p class="label" id="listHead">Top 100</p>
+    <div class="songs" id="list"></div>
+  </section>
+
+  <!-- PLAY -->
   <section id="play" hidden>
+    <button class="btn ghost small" id="back">‹ Songs</button>
+    <div class="song" id="mine"></div>
     <div><p class="part" id="part"></p><p class="q" id="prompt"></p><p class="dim small" id="notThis"></p></div>
     <div class="pair">
       <div class="card" id="cardA"><b class="side">A</b><audio id="audA" preload="none"></audio>
-        <div class="player" data-for="audA"><button class="btn primary" data-play aria-label="Play A">▶</button><div class="bar"><i></i></div></div>
-        <label class="check"><input type="checkbox" id="knewA"> I know it</label>
-        <p class="credit" id="creditA"></p></div>
+        <div class="player" data-for="audA" data-k="A"><button class="btn primary" data-play aria-label="Play A">▶</button><div class="bar"><i></i></div></div>
+        <label class="check"><input type="checkbox" id="knewA"> I know it</label></div>
       <div class="card" id="cardB"><b class="side">B</b><audio id="audB" preload="none"></audio>
-        <div class="player" data-for="audB"><button class="btn primary" data-play aria-label="Play B">▶</button><div class="bar"><i></i></div></div>
-        <label class="check"><input type="checkbox" id="knewB"> I know it</label>
-        <p class="credit" id="creditB"></p></div>
+        <div class="player" data-for="audB" data-k="B"><button class="btn primary" data-play aria-label="Play B">▶</button><div class="bar"><i></i></div></div>
+        <label class="check"><input type="checkbox" id="knewB"> I know it</label></div>
     </div>
     <p class="label" id="listenHint"></p>
     <div class="answers">
@@ -76,34 +125,34 @@
       <button class="btn" data-ans="about_same" disabled>Same</button>
       <button class="btn" data-ans="b_more" disabled>B</button>
     </div>
+    <textarea id="why" maxlength="500" placeholder="Why? (optional)"></textarea>
     <button class="btn ghost small" data-ans="cannot_judge">Don't know</button>
     <div class="msg" id="msg"></div>
     <div id="learn"></div>
+    <p class="credit" id="last"></p>
   </section>
 
-  <section id="wait" hidden>
-    <p class="label">◷ Songs are on the way</p>
-    <p class="dim small">Come back soon</p>
-  </section>
-
-  <footer><a href="/try">Try your song ↗</a></footer>
+  <footer><a href="/try">Check a song ↗</a></footer>
 </main>
 
 <script>
-// key, part name, question, hint, what it is NOT
+// key, part name, question, hint, what it is NOT  (plain-words version of the rubric in axes.py)
 const AXES = [
-  ["rhythm_meter", "Beat", "Which beat is more tricky?", "Harder to clap along to", "not the faster one"],
-  ["harmony_tonality", "Chords", "Which chords are more surprising?", "Harder to guess what comes next", ""],
-  ["melody_voice_leading", "Tune", "Which tune is more twisty?", "Harder to hum", "not the higher one"],
-  ["texture_arrangement", "Parts", "Which has more parts doing their own thing?", "Listen for layers", "not the louder one"],
-  ["timbre_sound_design", "Sounds", "Which sounds change more?", "Colours, shapes, moving around", "not the better-made one"],
-  ["form_repetition", "Shape", "Which song changes more from start to end?", "Listen to the whole song", "not the longer one"],
-  ["dynamics_expression", "Loud / soft", "Which goes loud and soft more?", "And has punchier hits", "not the louder one"],
+  ["rhythm_meter", "Beat", "Which beat is more complex?", "Harder to clap along to", "not the faster one"],
+  ["harmony_tonality", "Chords", "Which chords are more complex?", "Harder to guess what comes next", ""],
+  ["melody_voice_leading", "Tune", "Which tune is more complex?", "Harder to hum", "not the higher one"],
+  ["texture_arrangement", "Parts", "Which has more complex layers?", "More parts doing their own thing", "not the louder one"],
+  ["timbre_sound_design", "Sounds", "Which sounds are more complex?", "Sounds change and move more", "not the better-made one"],
+  ["form_repetition", "Shape", "Which song's shape is more complex?", "Changes more from start to end", "not the longer one"],
+  ["dynamics_expression", "Loud / soft", "Which has more complex loud and soft?", "Goes loud and soft more, punchier hits", "not the louder one"],
 ];
+const PROMPT = "plain-2";  // version of the wording above
 const AX = Object.fromEntries(AXES.map((a) => [a[0], a]));
+const SR = 22050;
 const MIN_LISTEN = 8;      // seconds of each song before answering
 const FORM_LISTEN = 45;    // shape needs longer listening
 const STREAK = 5;          // same part for a few rounds, so the question doesn't keep changing
+const BACKBONE_EVERY = 3;  // every 3rd round: two songs from the pool, so every song stays connected
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const meter = (have, need) => `<div class="meter${have >= need ? " done" : ""}"><i style="width:${Math.min(100, (100 * have) / need)}%"></i></div>`;
@@ -111,71 +160,157 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("a
                 set: (k, v) => localStorage.setItem("asterisk." + k, JSON.stringify(v)) };
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
 if (!store.get("player", null)) store.set("player", uuid());
-const S = { player: store.get("player"), songs: [], prog: null, axis: null, left: 0, pair: null, played: { A: 0, B: 0 }, t0: 0 };
+const S = { player: store.get("player"), list: [], pool: [], prog: null, mine: null, axis: null, left: 0, round: 0,
+            pair: null, pending: new Set(), local: {}, t: null };
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: opts.json ? { "content-type": "application/json" } : {}, body: opts.json ? JSON.stringify(opts.json) : opts.body });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || `Something went wrong (${r.status})`);
+  if (!r.ok) { const e = new Error(j.detail || `Something went wrong (${r.status})`); e.status = r.status; throw e; }
   return j;
 }
 const say = (t, err = false) => { $("msg").textContent = t; $("msg").className = "msg" + (err ? " err" : ""); };
+const art = (s) => (s && s.image_url ? `<img class="art" src="${esc(s.image_url)}" alt="" loading="lazy">` : `<span class="art">♪</span>`);
+const song = (id) => S.pool.find((s) => s.id === id) || S.list.find((s) => s.id === id) || (S.mine && S.mine.id === id ? S.mine : null);
 
 // ------------------------------------------------------------------ how-to pop-up
 const help = () => $("help").open || $("help").showModal();
 $("helpBtn").addEventListener("click", help);
-$("helpOk").addEventListener("click", () => { $("help").close(); store.set("seenGame", 1); });
-$("help").addEventListener("cancel", () => store.set("seenGame", 1));
+$("helpOk").addEventListener("click", () => { $("help").close(); store.set("seenGame2", 1); });
+$("help").addEventListener("cancel", () => store.set("seenGame2", 1));
 
-// ------------------------------------------------------------------ players
+// ------------------------------------------------------------------ the song list
+function renderList(rows, head) {
+  $("listHead").textContent = head;
+  $("list").innerHTML = rows.map((s, i) => `<button class="song" data-id="${esc(s.id)}">${art(s)}
+    <span><b>${head === "Top 100" ? `<span class="n">${i + 1}</span>` : ""}${esc(s.title)}</b><small>${esc(s.artist)}</small></span></button>`).join("")
+    || `<p class="dim small">No songs found</p>`;
+}
+async function loadList(q = "") {
+  $("listHead").textContent = q ? "Searching…" : "Top 100";
+  try {
+    const r = await api(`/api/game/list${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+    if (($("q").value.trim()) !== q) return;  // a newer search is on its way
+    S.list = r.songs; renderList(S.list, q ? "Songs" : "Top 100");
+  } catch (e) { $("listHead").textContent = "◷ Songs are on the way"; $("list").innerHTML = ""; }
+}
+let typing = null;
+$("q").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => loadList($("q").value.trim()), 350); });
+$("list").addEventListener("click", (e) => { const b = e.target.closest(".song"); if (b) start(S.list.find((s) => s.id === b.dataset.id)); });
+
+// ------------------------------------------------------------------ upload an mp3 (measured once, kept as numbers only)
+let upFile = null;
+$("file").addEventListener("change", () => {
+  upFile = $("file").files[0] || null; $("file").value = "";
+  if (!upFile) return;
+  $("upCard").hidden = false; $("upName").textContent = upFile.name.replace(/\.[^.]+$/, "");
+  $("upRights").checked = false; $("upGo").disabled = true; $("upMsg").textContent = "";
+});
+$("upRights").addEventListener("change", () => ($("upGo").disabled = !$("upRights").checked));
+$("upGo").addEventListener("click", async () => {
+  $("upGo").disabled = true; $("upMsg").textContent = "Opening…";
+  let buf;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    try { buf = await ctx.decodeAudioData(await upFile.arrayBuffer()); } finally { ctx.close(); }
+  } catch { $("upMsg").textContent = "✕ Can't open this file"; $("upGo").disabled = false; return; }
+  if (buf.duration < 45) { $("upMsg").textContent = "✕ Too short"; return; }
+  if (buf.duration > 720) { $("upMsg").textContent = "✕ Too long"; return; }
+  let target;
+  try { target = await api("/api/upload-target", { method: "POST", json: {} }); }
+  catch { $("upMsg").textContent = "✕ Uploads aren't on yet"; return; }
+  const id = "upload-" + target.path.slice(6, 38);
+  const title = upFile.name.replace(/\.[^.]+$/, "");
+  S.local[id] = URL.createObjectURL(upFile);
+  S.pending.add(id);
+  $("upCard").hidden = true;
+  start({ id, title, artist: "Your upload", image_url: "", audio_url: S.local[id], upload: true });
+  sendUpload(buf, target, id, title);
+});
+async function sendUpload(buf, t, id, title) {
+  try {
+    const off = new OfflineAudioContext(Math.min(2, buf.numberOfChannels), Math.ceil(buf.duration * SR), SR);
+    const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0);
+    const put = await fetch(t.url, { method: t.method || "PUT", body: wav(await off.startRendering()), headers: { "content-type": "audio/wav", ...(t.headers || {}) } });
+    if (!put.ok) throw new Error("send");
+    const r = await api("/api/game/upload", { method: "POST", json: { path: t.path, title, rights_confirmed: true } });
+    if (r.status !== "ready") say("✕ Couldn't measure your song · try another", true);
+  } catch { say("✕ Couldn't send your song · try another", true); }
+  finally { S.pending.delete(id); flush(); }
+}
+function wav(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); out.setUint32(4, 36 + n * ch * 2, true); w(8, "WAVEfmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+  out.setUint16(22, ch, true); out.setUint32(24, SR, true); out.setUint32(28, SR * ch * 2, true); out.setUint16(32, ch * 2, true);
+  out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, n * ch * 2, true);
+  const d = [...Array(ch).keys()].map((c) => buf.getChannelData(c)); let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = Math.max(-1, Math.min(1, d[c][i])); out.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2; }
+  return new Blob([out], { type: "audio/wav" });
+}
+
+// ------------------------------------------------------------------ players (listening time, seeks, replays, glitches)
+const fresh = () => ({ played: 0, seeks: 0, plays: 0, glitch: 0 });
 for (const k of ["A", "B"]) {
   const a = $("aud" + k); let last = null;
-  a.addEventListener("play", () => { last = a.currentTime; });
-  a.addEventListener("timeupdate", () => { if (last !== null && !a.paused) { const d = a.currentTime - last; if (d > 0 && d < 2) S.played[k] += d; last = a.currentTime; gate(); } });
+  a.addEventListener("play", () => { last = a.currentTime; if (S.t) S.t[k].plays += 1; });
+  a.addEventListener("timeupdate", () => { if (S.t && last !== null && !a.paused) { const d = a.currentTime - last; if (d > 0 && d < 2) S.t[k].played += d; last = a.currentTime; gate(); } });
   a.addEventListener("seeked", () => { last = a.currentTime; });
+  for (const ev of ["error", "stalled"]) a.addEventListener(ev, () => { if (a.src && S.t) S.t[k].glitch += 1; });
 }
 document.querySelectorAll(".player").forEach((pl) => {
-  const a = $(pl.dataset.for), btn = pl.querySelector("[data-play]"), bar = pl.querySelector(".bar"), fill = bar.querySelector("i");
+  const a = $(pl.dataset.for), k = pl.dataset.k, btn = pl.querySelector("[data-play]"), bar = pl.querySelector(".bar"), fill = bar.querySelector("i");
   btn.addEventListener("click", () => { if (a.paused) { for (const o of [$("audA"), $("audB")]) if (o !== a) o.pause(); a.play().catch(() => say("Can't play this one · tap Don't know", true)); } else a.pause(); });
   a.addEventListener("play", () => (btn.textContent = "❚❚"));
   a.addEventListener("pause", () => (btn.textContent = "▶"));
   a.addEventListener("emptied", () => { btn.textContent = "▶"; fill.style.width = "0"; });
   a.addEventListener("timeupdate", () => { const d = a.duration || 0; fill.style.width = d ? `${(100 * a.currentTime) / d}%` : "0"; });
-  bar.addEventListener("click", (e) => { if (!a.duration) return; const r = bar.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * a.duration; });
+  bar.addEventListener("click", (e) => { if (!a.duration) return; const r = bar.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * a.duration; if (S.t) S.t[k].seeks += 1; });
 });
 
-// ------------------------------------------------------------------ choosing what to hear
+// ------------------------------------------------------------------ choosing what to hear (spec §6.1, docs/ANNOTATION_PROTOCOL.md)
 const hist = () => store.get("hist", []);
 function heardCount() { const c = {}; for (const h of hist()) { c[h.a] = (c[h.a] || 0) + 1; c[h.b] = (c[h.b] || 0) + 1; } return c; }
-const famOf = (id) => (S.songs.find((t) => t.id === id) || {}).family;
+const famOf = (id) => (song(id) || {}).family || id;
 function pick(pool, heard, not) {
-  const cand = pool.filter((t) => !not.includes(t.id) && !not.some((n) => famOf(n) === t.family));
+  const cand = pool.filter((t) => !not.includes(t.id) && !not.some((n) => famOf(n) === (t.family || t.id)));
   if (!cand.length) return null;
   const w = cand.map((t) => 1 / (1 + (heard[t.id] || 0)));
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < cand.length; i++) { r -= w[i]; if (r <= 0) return cand[i]; }
   return cand[cand.length - 1];
 }
-function choosePair() {
-  const ids = new Set(S.songs.map((t) => t.id));
-  const past = hist().filter((h) => h.axis === S.axis && ids.has(h.a) && ids.has(h.b));
-  const r = Math.random();
-  if (past.length >= 10 && r < 0.05) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.a, b: p.b, type: "repeat" }; }
-  if (past.length >= 10 && r < 0.10) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.b, b: p.a, type: "reversed" }; }
-  const heard = heardCount();
+const coin = (x, y) => (Math.random() < 0.5 ? [x, y] : [y, x]);  // left/right order randomised per trial
+function backbone(heard) {
   const bySplit = {};
-  for (const t of S.songs) (bySplit[t.split] = bySplit[t.split] || []).push(t);
+  for (const t of S.pool.filter((t) => t.split)) (bySplit[t.split] = bySplit[t.split] || []).push(t);
   const splits = Object.keys(bySplit).filter((s) => new Set(bySplit[s].map((t) => t.family)).size >= 2);
   if (splits.length && Math.random() < 0.8) {
     const s = splits[Math.floor(Math.random() * splits.length)];
     const a = pick(bySplit[s], heard, []); const b = a && pick(bySplit[s], heard, [a.id]);
     if (a && b) return { a: a.id, b: b.id, type: "within" };
   }
-  const a = pick(S.songs, heard, []);
-  const b = a && (pick(S.songs.filter((t) => t.split !== a.split), heard, [a.id]) || pick(S.songs, heard, [a.id]));
+  const a = pick(S.pool, heard, []);
+  const b = a && (pick(S.pool.filter((t) => t.split !== a.split), heard, [a.id]) || pick(S.pool, heard, [a.id]));
   return a && b ? { a: a.id, b: b.id, type: "bridge" } : null;
 }
-// the part that needs taps most (not ready yet, fewest taps), kept for a few rounds
+function choosePair() {
+  const ids = new Set([...S.pool.map((t) => t.id), S.mine.id]);
+  const past = hist().filter((h) => h.axis === S.axis && ids.has(h.a) && ids.has(h.b));
+  const r = Math.random(), heard = heardCount();
+  if (past.length >= 10 && r < 0.05) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.a, b: p.b, type: "repeat" }; }
+  if (past.length >= 10 && r < 0.10) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.b, b: p.a, type: "reversed" }; }
+  if (S.round % BACKBONE_EVERY === BACKBONE_EVERY - 1) { const p = backbone(heard); if (p) { [p.a, p.b] = coin(p.a, p.b); return p; } }
+  // the player's song against another: same split most of the time, otherwise a bridge
+  const me = song(S.mine.id) || S.mine;
+  let pool = S.pool.length > 1 ? S.pool : S.list;
+  let other = null, type = "pick-bridge";
+  if (me.split && Math.random() < 0.8) { other = pick(pool.filter((t) => t.split === me.split), heard, [me.id]); type = "pick-within"; }
+  if (!other) { other = pick(pool.filter((t) => !me.split || t.split !== me.split), heard, [me.id]) || pick(pool, heard, [me.id]); type = "pick-bridge"; }
+  if (!other) return null;
+  const [a, b] = coin(me.id, other.id);
+  return { a, b, type };
+}
 function chooseAxis() {
   if (S.axis && S.left > 0) return;
   const taps = (S.prog && S.prog.taps) || {}, ready = new Set((S.prog && S.prog.ready) || []);
@@ -183,70 +318,97 @@ function chooseAxis() {
   S.axis = AXES.map((a) => a[0]).sort((x, y) => score(x) - score(y))[0];
   S.left = STREAK;
 }
-function credit(t) {
-  if (!t) return "";
-  const lic = t.license_url ? ` · <a href="${esc(t.license_url)}" target="_blank" rel="noopener">CC</a>` : "";
-  const title = t.page_url ? `<a href="${esc(t.page_url)}" target="_blank" rel="noopener">${esc(t.title)}</a>` : esc(t.title);
-  return `${title}<br>${esc(t.artist)}${lic}`;
+
+// ------------------------------------------------------------------ playing
+function start(s) {
+  if (!s) return;
+  S.mine = s;
+  $("mine").innerHTML = `${art(s)}<span><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span>`;
+  $("home").hidden = true; $("play").hidden = false; $("last").innerHTML = ""; say("");
+  window.scrollTo(0, 0);
+  nextRound();
 }
-function nextRound() {
+$("back").addEventListener("click", () => { $("audA").pause(); $("audB").pause(); $("play").hidden = true; $("home").hidden = false; flush(); });
+async function nextRound() {
   chooseAxis();
   const [, n, q, hint, not] = AX[S.axis];
-  $("part").textContent = n;
-  $("prompt").textContent = q;
+  $("part").textContent = n; $("prompt").textContent = q;
   $("notThis").textContent = [hint, "not the one you like more", not].filter(Boolean).join(" · ");
-  S.pair = choosePair(); S.played = { A: 0, B: 0 }; S.t0 = Date.now();
-  if (!S.pair) { $("play").hidden = true; $("wait").hidden = false; return; }
-  for (const [k, id] of [["A", S.pair.a], ["B", S.pair.b]]) {
-    const t = S.songs.find((s) => s.id === id);
-    $("aud" + k).pause(); $("aud" + k).src = t.audio_url; $("credit" + k).innerHTML = credit(t);
+  S.t = null; document.querySelectorAll(".answers [data-ans]").forEach((x) => (x.disabled = true));
+  S.pair = choosePair();
+  if (!S.pair) { say("◷ More songs are on the way", true); return; }
+  // make sure catalog songs exist in the database before answers point at them
+  const need = [S.pair.a, S.pair.b].filter((id) => id.startsWith("jamendo-") && !S.pool.some((t) => t.id === id));
+  if (need.length) {
+    try { await api("/api/game/ensure", { method: "POST", json: { ids: need } }); for (const id of need) { const s = song(id); if (s && !S.pool.includes(s)) S.pool.push({ ...s, status: "queued" }); } }
+    catch (e) { say("Can't load that song · pick another", true); return; }
   }
-  $("knewA").checked = $("knewB").checked = false;
+  S.t = { A: fresh(), B: fresh(), t0: Date.now() };
+  for (const [k, id] of [["A", S.pair.a], ["B", S.pair.b]]) { $("aud" + k).pause(); $("aud" + k).src = S.local[id] || song(id).audio_url; }
+  $("knewA").checked = $("knewB").checked = false; $("why").value = "";
   gate(); learning();
 }
 function gate() {
   const need = S.axis === "form_repetition" ? FORM_LISTEN : MIN_LISTEN;
-  const a = S.played.A >= need, b = S.played.B >= need;
+  const a = S.t.A.played >= need, b = S.t.B.played >= need;
   $("cardA").classList.toggle("heard", a); $("cardB").classList.toggle("heard", b);
   document.querySelectorAll(".answers [data-ans]").forEach((x) => (x.disabled = !(a && b)));
   $("listenHint").textContent = a && b ? "Now pick one!" : !a && !b ? "Listen to A and B" : `Now listen to ${a ? "B" : "A"}`;
   $("listenHint").className = "label" + (a && b ? "" : " dim");
 }
-
-// ------------------------------------------------------------------ answering
+// titles stay hidden while judging (protocol); credits show once the answer is in
+function credit(k, id) {
+  const t = song(id) || {};
+  if (t.upload) return `${k}: ${esc(t.title)} (yours)`;
+  const lic = t.license_url ? ` · <a href="${esc(t.license_url)}" target="_blank" rel="noopener">CC</a>` : "";
+  const name = t.page_url ? `<a href="${esc(t.page_url)}" target="_blank" rel="noopener">${esc(t.title)}</a>` : esc(t.title);
+  return `${k}: ${name} — ${esc(t.artist)}${lic}`;
+}
 function answer(outcome) {
-  const item = { axis: S.axis, a: S.pair.a, b: S.pair.b, outcome, pair_type: S.pair.type, rt_ms: Date.now() - S.t0,
-                 play_a_s: Math.round(S.played.A), play_b_s: Math.round(S.played.B), knew_a: $("knewA").checked, knew_b: $("knewB").checked,
-                 client_id: uuid() };
+  if (!S.pair || !S.t) return;
+  const share = (k) => { const d = $("aud" + k).duration; return d ? Math.min(1, S.t[k].played / d) : null; };
+  const picked = S.pair.a === S.mine.id ? "a" : S.pair.b === S.mine.id ? "b" : null;
+  const item = { axis: S.axis, a: S.pair.a, b: S.pair.b, outcome, pair_type: S.pair.type, rt_ms: Date.now() - S.t.t0,
+                 play_a_s: Math.round(S.t.A.played), play_b_s: Math.round(S.t.B.played), knew_a: $("knewA").checked, knew_b: $("knewB").checked,
+                 note: $("why").value.trim().slice(0, 500), client_id: uuid(),
+                 extra: { seeks_a: S.t.A.seeks, seeks_b: S.t.B.seeks, replays_a: Math.max(0, S.t.A.plays - 1), replays_b: Math.max(0, S.t.B.plays - 1),
+                          share_a: share("A"), share_b: share("B"), glitch_a: S.t.A.glitch, glitch_b: S.t.B.glitch,
+                          picked, prompt: PROMPT, history: hist().length } };
   const q = store.get("queue", []); q.push(item); store.set("queue", q);
   const h = hist(); h.push({ axis: S.axis, a: S.pair.a, b: S.pair.b }); store.set("hist", h.slice(-3000));
   if (S.prog) S.prog.taps[S.axis] = (S.prog.taps[S.axis] || 0) + 1;
   $("audA").pause(); $("audB").pause();
-  S.left -= 1;
+  $("last").innerHTML = `Last round · ${credit("A", S.pair.a)}<br>${credit("B", S.pair.b)}`;
+  S.left -= 1; S.round += 1;
   if (q.length >= 5) flush();
   status(true);
   nextRound();
 }
 document.querySelectorAll("[data-ans]").forEach((b) => b.addEventListener("click", () => answer(b.dataset.ans)));
+async function send(items) {
+  try { await api("/api/game/taps", { method: "POST", json: { player: S.player, items }, keepalive: true }); return "ok"; }
+  catch (e) { return e.status === 400 || e.status === 409 ? "bad" : "offline"; }
+}
+let flushing = false;
 async function flush() {
-  const q = store.get("queue", []);
-  if (!q.length) return status();
-  const batch = q.slice(0, 50);
+  if (flushing) return; flushing = true;
   try {
-    await api("/api/game/taps", { method: "POST", json: { player: S.player, items: batch }, keepalive: true });
-    store.set("queue", store.get("queue", []).filter((x) => !batch.some((b) => b.client_id === x.client_id)));
+    const q = store.get("queue", []);
+    // answers about a song still uploading wait until it is in the database
+    const batch = q.filter((x) => !S.pending.has(x.a) && !S.pending.has(x.b)).slice(0, 50);
+    if (!batch.length) return status();
+    let r = await send(batch), done = batch;
+    if (r === "bad") { done = []; for (const it of batch) if ((await send([it])) !== "offline") done.push(it); }
+    else if (r === "offline") { say("No internet · your answers are saved", true); return; }
+    store.set("queue", store.get("queue", []).filter((x) => !done.some((b) => b.client_id === x.client_id)));
     status();
-  } catch (e) {
-    if (/could not save|bad/.test(e.message)) store.set("queue", store.get("queue", []).filter((x) => !batch.some((b) => b.client_id === x.client_id)));
-    else say("No internet · your taps are saved", true);
-  }
+  } finally { flushing = false; }
 }
 function status(bump = false) {
   const mine = hist().length;
   say(mine ? `★ ${mine} done` : "");
   if (bump) { $("msg").classList.remove("pop"); void $("msg").offsetWidth; $("msg").classList.add("pop"); }
 }
-// how far along the current part is
 function learning() {
   if (!S.prog) return ($("learn").innerHTML = "");
   const have = S.prog.taps[S.axis] || 0, goal = S.prog.tap_goal || 150, ready = (S.prog.ready || []).includes(S.axis);
@@ -256,7 +418,7 @@ function learning() {
 }
 document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
 document.addEventListener("keydown", (e) => {
-  if ($("play").hidden || e.target.tagName === "INPUT" || $("help").open) return;
+  if ($("play").hidden || ["INPUT", "TEXTAREA"].includes(e.target.tagName) || $("help").open) return;
   const m = { "1": "a_more", "2": "about_same", "3": "b_more" }[e.key];
   const b = m && document.querySelector(`.answers [data-ans="${m}"]`);
   if (b && !b.disabled) b.click();
@@ -264,14 +426,11 @@ document.addEventListener("keydown", (e) => {
 
 // ------------------------------------------------------------------ start
 (async () => {
-  if (!store.get("seenGame", 0)) help();
-  try {
-    const [s, p] = await Promise.all([api("/api/game/songs"), api("/api/game/progress").catch(() => null)]);
-    S.songs = s.songs || []; S.prog = p;
-  } catch (e) { $("wait").hidden = false; return; }
-  if (S.songs.length < 2) { $("wait").hidden = false; return; }
-  $("play").hidden = false;
-  nextRound(); status(); flush();
+  if (!store.get("seenGame2", 0)) help();
+  loadList();
+  const [s, p] = await Promise.all([api("/api/game/songs").catch(() => ({ songs: [] })), api("/api/game/progress").catch(() => null)]);
+  S.pool = s.songs || []; S.prog = p;
+  flush();
 })();
 </script>
 </body>

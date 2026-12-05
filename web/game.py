@@ -62,15 +62,78 @@ def load_bundle(max_age_s: float = 60.0):
 # --------------------------------------------------------------------------- playing
 
 
+LIST_COLUMNS = ("id", "title", "artist", "image_url", "audio_url", "license_url", "page_url")
+
+
 @router.get("/api/game/songs")
 def songs() -> dict:
+    """Songs that can be played against the one a player picks."""
     hit = _cache.get("songs")
     if hit and time.time() - hit[0] < 30:
         return hit[1]  # type: ignore[return-value]
-    rows = database().songs("ready", ("id", "family", "split", "audio_url", "title", "artist", "license_url", "page_url"))
-    out = {"songs": rows}
+    rows = database().songs(("ready", "queued"), ("id", "family", "split", *LIST_COLUMNS[1:], "status"))
+    out = {"songs": [r for r in rows if r.get("audio_url")]}
     _cache["songs"] = (time.time(), out)
     return out
+
+
+@router.get("/api/game/list")
+def song_list(q: str = "") -> dict:
+    """The song list: the catalog's top 100, or search results."""
+    q = q.strip()[:80]
+    key = "list:" + q.lower()
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < (3600 if not q else 600):
+        return hit[1]  # type: ignore[return-value]
+    try:
+        rows = catalog.search(q) if q else catalog.top(100)
+    except Exception:  # noqa: BLE001 — catalog down: fall back to the pool
+        rows = []
+    if not rows and not q:
+        rows = [{k: s.get(k, "") for k in LIST_COLUMNS} for s in songs()["songs"]][:100]
+    out = {"songs": [{k: r.get(k, "") for k in LIST_COLUMNS} for r in rows], "query": q}
+    if rows:
+        _cache[key] = (time.time(), out)
+    return out
+
+
+@router.post("/api/game/ensure")
+async def ensure(request: Request) -> dict:
+    """Make sure the songs about to be played are in the database (queued for measuring)."""
+    body = await request.json()
+    ids = [str(i) for i in (body.get("ids") or [])][:10]
+    if not ids or not all(SONG_RE.match(i) for i in ids):
+        raise HTTPException(400, "bad song id")
+    d = database()
+    have = d.song_ids()
+    missing = [i.split("-", 1)[1] for i in ids if i not in have and i.startswith("jamendo-")]
+    for t in catalog.by_ids(missing):
+        d.upsert_song({**t, "status": "queued", "added_at": _now()})
+    left = [i for i in ids if i not in d.song_ids()]
+    if left:
+        raise HTTPException(404, "song not found")
+    _cache.pop("songs", None)
+    return {"ok": True}
+
+
+@router.post("/api/game/upload")
+async def upload(request: Request) -> dict:
+    """A player's own song: measured once, kept as numbers only (the audio is deleted, never shared)."""
+    body = await request.json()
+    path = str(body.get("path", ""))
+    m = re.fullmatch(r"check/([0-9a-f]{32})\.wav", path)
+    if not m:
+        raise HTTPException(400, "bad upload path")
+    if not body.get("rights_confirmed"):
+        raise HTTPException(400, "confirm you may use this song")
+    d = database()
+    try:
+        wav = d.take_upload(path)
+    except dbm.NotFound as e:
+        raise HTTPException(400, "upload not found") from e
+    meta = {"id": f"upload-{m.group(1)}", "source": "upload", "source_id": m.group(1),
+            "title": str(body.get("title", ""))[:120], "artist": "", "license_url": "", "page_url": "", "audio_url": ""}
+    return ingest(d, meta, audio=wav)
 
 
 @router.post("/api/game/taps")
@@ -97,7 +160,8 @@ async def taps(request: Request) -> dict:
                      "pair_type": str(it.get("pair_type", ""))[:16], "rubric_version": RUBRIC_VERSION,
                      "rt_ms": _num(it.get("rt_ms")), "play_a_s": _num(it.get("play_a_s")),
                      "play_b_s": _num(it.get("play_b_s")), "knew_a": bool(it.get("knew_a")),
-                     "knew_b": bool(it.get("knew_b")), "client_id": str(it.get("client_id", ""))[:40] or None})
+                     "knew_b": bool(it.get("knew_b")), "client_id": str(it.get("client_id", ""))[:40] or None,
+                     "note": str(it.get("note") or "").strip()[:500] or None, "extra": _extra(it.get("extra"))})
     try:
         database().add_taps(rows)
     except Exception as e:  # noqa: BLE001 — e.g. a song removed since the page loaded
@@ -119,6 +183,27 @@ def progress() -> dict:
            "taps": d.tap_counts(), "tap_goal": MIN_USABLE_JUDGEMENTS,
            "ready": [] if b is None else sorted(a.value for a in b.axes)}
     _cache["progress"] = (time.time(), out)
+    return out
+
+
+EXTRA_KEYS = {"seeks_a", "seeks_b", "replays_a", "replays_b", "share_a", "share_b", "glitch_a", "glitch_b",
+              "picked", "prompt", "history"}
+
+
+def _extra(v) -> dict:
+    """Small per-trial details: known keys only, numbers or short strings."""
+    if not isinstance(v, dict):
+        return {}
+    out = {}
+    for k, x in v.items():
+        if k not in EXTRA_KEYS:
+            continue
+        if isinstance(x, bool) or x is None:
+            out[k] = x
+        elif isinstance(x, (int, float)):
+            out[k] = _num(x)
+        else:
+            out[k] = str(x)[:40]
     return out
 
 
@@ -144,7 +229,7 @@ def ingest(d: dbm.DB, meta: dict, audio: bytes | None = None) -> dict:
     from asterisk_complexity.studio import match_family, pack_fingerprint, split_of
 
     row = {k: meta.get(k, "") for k in ("id", "source", "source_id", "title", "artist", "license_url", "page_url",
-                                          "audio_url")}
+                                          "audio_url", "image_url")}
     d.upsert_song({**row, "status": "pending", "added_at": _now()})
     try:
         raw = audio if audio is not None else catalog.fetch_audio(row["audio_url"])
@@ -153,7 +238,7 @@ def ingest(d: dbm.DB, meta: dict, audio: bytes | None = None) -> dict:
             data = data[:, :2]
         a = from_array(data.T, sr, sha256=hashlib.sha256(raw).hexdigest())
         reg = RightsRegistry()
-        reg.grant(RightsRecord(row["id"], True, True, source=f"{row['source']}:{row['license_url']}"))
+        reg.grant(RightsRecord(row["id"], True, True, source=f"{row['source']}:{row['license_url'] or 'player'}"))
         decision = admit(a, row["id"], kind=AssetKind.FULL_MASTER, rights=reg, policy=load_policy())
         if not decision.admitted:
             d.upsert_song({**row, "status": "rejected", "reasons": list(decision.reasons),
@@ -170,7 +255,7 @@ def ingest(d: dbm.DB, meta: dict, audio: bytes | None = None) -> dict:
                        "split": split_of(family), "fingerprint": fp, "features": _clean(feats),
                        "valid_features": int(sum(v is not None for v in feats.values())), "reasons": []})
         _cache.pop("songs", None)
-        return {"id": row["id"], "status": "ready", "family": family}
+        return {"id": row["id"], "status": "ready", "family": family, "valid_features": int(sum(v is not None for v in feats.values()))}
     except Exception as e:  # noqa: BLE001 — one bad file must not stop the pool growing
         d.upsert_song({**row, "status": "rejected", "reasons": [f"error:{type(e).__name__}"]})
         return {"id": row["id"], "status": "rejected", "reasons": [f"error:{type(e).__name__}"]}
@@ -191,10 +276,17 @@ def _busy(d: dbm.DB) -> bool:
 
 
 def grow(d: dbm.DB, budget_s: float = 240.0, max_songs: int = 50) -> dict:
-    """Add catalog songs until the pool reaches its target or time runs out."""
+    """Measure songs players picked, then add catalog songs until the pool
+    reaches its target or time runs out."""
     t0, done = time.time(), []
+    if _busy(d):
+        return {"added": [], "note": "another run is measuring"}
+    for s in d.songs("queued"):
+        if time.time() - t0 >= budget_s - 45 or len(done) >= max_songs:
+            return {"added": done, "seconds": round(time.time() - t0, 1)}
+        done.append(ingest(d, s))
     if catalog.client_id() is None:
-        return {"added": [], "note": "JAMENDO_CLIENT_ID is not set"}
+        return {"added": done, "note": "JAMENDO_CLIENT_ID is not set"}
     while time.time() - t0 < budget_s - 45 and len(done) < max_songs:
         if len(d.songs("ready", ("id",))) >= target_songs() or _busy(d):
             break
