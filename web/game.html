@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTERISK synesthesia</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%23000%27/%3E%3Ctext x=%2716%27 y=%2729%27 font-family=%27Helvetica,Arial%27 font-size=%2732%27 text-anchor=%27middle%27 fill=%27%23ff4136%27%3E*%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/site.css">
+<style>
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; }
+  .side { font:400 34px/1 var(--mich); text-shadow:var(--glow); }
+  .heard .side::after { content:" ✓"; font-size:18px; color:var(--ok); text-shadow:none; vertical-align:middle; }
+  .player { display:grid; gap:10px; width:100%; justify-items:center; }
+  .player [data-play] { font:400 22px/1 system-ui, sans-serif; letter-spacing:0; width:64px; height:64px; padding:0; border-radius:50%; }
+  .bar { position:relative; width:100%; height:18px; cursor:pointer; }
+  .bar::before { content:""; position:absolute; left:0; right:0; top:50%; border-top:var(--hair) solid var(--line); }
+  .bar i { position:absolute; left:0; top:calc(50% - 1px); height:2px; width:0; background:var(--ink); box-shadow:var(--glow); border-radius:2px; }
+  .credit { font-size:11px; line-height:1.4; color:var(--mid); word-break:break-word; }
+  .credit a { color:inherit; }
+  .part { font:400 12px/1 var(--mich); letter-spacing:.2em; text-transform:uppercase; color:var(--mid); }
+  .q { font:400 clamp(15px, 4.4vw, 19px)/1.4 var(--mich); letter-spacing:.06em; text-transform:uppercase; text-shadow:var(--glow); max-width:520px; margin:6px 0 8px; }
+  .answers { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; max-width:520px; }
+  .answers .btn { padding:22px 6px; font-size:16px; }
+  .answers .btn[data-ans=about_same] { font-size:11px; }
+  .meter { width:100%; max-width:240px; height:6px; border-radius:6px; background:var(--faint); overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background:var(--ink); box-shadow:var(--glow); border-radius:6px; transition:width .4s; }
+  .meter.done i { background:var(--ok); }
+  #learn { display:grid; gap:6px; justify-items:center; width:100%; }
+  .pop { animation:pop .5s ease-out; }
+  @keyframes pop { from { transform:scale(1.25); } to { transform:scale(1); } }
+  /* the how-to pop-up */
+  dialog { border:0; padding:0; background:none; color:var(--ink); max-width:min(420px, 92vw); width:100%; }
+  dialog::backdrop { background:rgba(1, 3, 4, 0.72); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  dialog .card { gap:14px; padding:24px 18px; background:var(--sheen), var(--bg); }
+  .steps { display:grid; gap:12px; width:100%; margin:0; padding:0; list-style:none; }
+  .steps li { display:grid; gap:4px; justify-items:center; font-size:14px; }
+  .steps b { font:400 22px/1 system-ui, sans-serif; color:var(--ink); text-shadow:var(--glow); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 class="mark"><span class="star">*</span>ASTERISK</h1><p class="tag">which one is more tricky?</p>
+    <button class="btn ghost small" id="helpBtn" aria-label="How to play">?</button>
+  </header>
+
+  <dialog id="help">
+    <div class="card">
+      <h2>How to play</h2>
+      <ol class="steps">
+        <li><b>▶</b>Press play on A.<br>Press play on B.</li>
+        <li><b>☝&#xFE0E;</b>Which one is more tricky?<br>Tap A or B.</li>
+        <li><b>=</b>Both feel the same?<br>Tap SAME.</li>
+        <li><b>?</b>Not sure? Tap DON'T KNOW.<br>That's OK!</li>
+        <li><b>★</b>Every tap teaches it.<br>It learns by itself every day.</li>
+      </ol>
+      <button class="btn primary" id="helpOk">Got it</button>
+    </div>
+  </dialog>
+
+  <section id="play" hidden>
+    <div><p class="part" id="part"></p><p class="q" id="prompt"></p><p class="dim small" id="notThis"></p></div>
+    <div class="pair">
+      <div class="card" id="cardA"><b class="side">A</b><audio id="audA" preload="none"></audio>
+        <div class="player" data-for="audA"><button class="btn primary" data-play aria-label="Play A">▶</button><div class="bar"><i></i></div></div>
+        <label class="check"><input type="checkbox" id="knewA"> I know it</label>
+        <p class="credit" id="creditA"></p></div>
+      <div class="card" id="cardB"><b class="side">B</b><audio id="audB" preload="none"></audio>
+        <div class="player" data-for="audB"><button class="btn primary" data-play aria-label="Play B">▶</button><div class="bar"><i></i></div></div>
+        <label class="check"><input type="checkbox" id="knewB"> I know it</label>
+        <p class="credit" id="creditB"></p></div>
+    </div>
+    <p class="label" id="listenHint"></p>
+    <div class="answers">
+      <button class="btn" data-ans="a_more" disabled>A</button>
+      <button class="btn" data-ans="about_same" disabled>Same</button>
+      <button class="btn" data-ans="b_more" disabled>B</button>
+    </div>
+    <button class="btn ghost small" data-ans="cannot_judge">Don't know</button>
+    <div class="msg" id="msg"></div>
+    <div id="learn"></div>
+  </section>
+
+  <section id="wait" hidden>
+    <p class="label">◷ Songs are on the way</p>
+    <p class="dim small">Come back soon</p>
+  </section>
+
+  <footer><a href="/try">Try your song ↗</a></footer>
+</main>
+
+<script>
+// key, part name, question, hint, what it is NOT
+const AXES = [
+  ["rhythm_meter", "Beat", "Which beat is more tricky?", "Harder to clap along to", "not the faster one"],
+  ["harmony_tonality", "Chords", "Which chords are more surprising?", "Harder to guess what comes next", ""],
+  ["melody_voice_leading", "Tune", "Which tune is more twisty?", "Harder to hum", "not the higher one"],
+  ["texture_arrangement", "Parts", "Which has more parts doing their own thing?", "Listen for layers", "not the louder one"],
+  ["timbre_sound_design", "Sounds", "Which sounds change more?", "Colours, shapes, moving around", "not the better-made one"],
+  ["form_repetition", "Shape", "Which song changes more from start to end?", "Listen to the whole song", "not the longer one"],
+  ["dynamics_expression", "Loud / soft", "Which goes loud and soft more?", "And has punchier hits", "not the louder one"],
+];
+const AX = Object.fromEntries(AXES.map((a) => [a[0], a]));
+const MIN_LISTEN = 8;      // seconds of each song before answering
+const FORM_LISTEN = 45;    // shape needs longer listening
+const STREAK = 5;          // same part for a few rounds, so the question doesn't keep changing
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const meter = (have, need) => `<div class="meter${have >= need ? " done" : ""}"><i style="width:${Math.min(100, (100 * have) / need)}%"></i></div>`;
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("asterisk." + k)) ?? d; } catch { return d; } },
+                set: (k, v) => localStorage.setItem("asterisk." + k, JSON.stringify(v)) };
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
+if (!store.get("player", null)) store.set("player", uuid());
+const S = { player: store.get("player"), songs: [], prog: null, axis: null, left: 0, pair: null, played: { A: 0, B: 0 }, t0: 0 };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: opts.json ? { "content-type": "application/json" } : {}, body: opts.json ? JSON.stringify(opts.json) : opts.body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || `Something went wrong (${r.status})`);
+  return j;
+}
+const say = (t, err = false) => { $("msg").textContent = t; $("msg").className = "msg" + (err ? " err" : ""); };
+
+// ------------------------------------------------------------------ how-to pop-up
+const help = () => $("help").open || $("help").showModal();
+$("helpBtn").addEventListener("click", help);
+$("helpOk").addEventListener("click", () => { $("help").close(); store.set("seenGame", 1); });
+$("help").addEventListener("cancel", () => store.set("seenGame", 1));
+
+// ------------------------------------------------------------------ players
+for (const k of ["A", "B"]) {
+  const a = $("aud" + k); let last = null;
+  a.addEventListener("play", () => { last = a.currentTime; });
+  a.addEventListener("timeupdate", () => { if (last !== null && !a.paused) { const d = a.currentTime - last; if (d > 0 && d < 2) S.played[k] += d; last = a.currentTime; gate(); } });
+  a.addEventListener("seeked", () => { last = a.currentTime; });
+}
+document.querySelectorAll(".player").forEach((pl) => {
+  const a = $(pl.dataset.for), btn = pl.querySelector("[data-play]"), bar = pl.querySelector(".bar"), fill = bar.querySelector("i");
+  btn.addEventListener("click", () => { if (a.paused) { for (const o of [$("audA"), $("audB")]) if (o !== a) o.pause(); a.play().catch(() => say("Can't play this one · tap Don't know", true)); } else a.pause(); });
+  a.addEventListener("play", () => (btn.textContent = "❚❚"));
+  a.addEventListener("pause", () => (btn.textContent = "▶"));
+  a.addEventListener("emptied", () => { btn.textContent = "▶"; fill.style.width = "0"; });
+  a.addEventListener("timeupdate", () => { const d = a.duration || 0; fill.style.width = d ? `${(100 * a.currentTime) / d}%` : "0"; });
+  bar.addEventListener("click", (e) => { if (!a.duration) return; const r = bar.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * a.duration; });
+});
+
+// ------------------------------------------------------------------ choosing what to hear
+const hist = () => store.get("hist", []);
+function heardCount() { const c = {}; for (const h of hist()) { c[h.a] = (c[h.a] || 0) + 1; c[h.b] = (c[h.b] || 0) + 1; } return c; }
+const famOf = (id) => (S.songs.find((t) => t.id === id) || {}).family;
+function pick(pool, heard, not) {
+  const cand = pool.filter((t) => !not.includes(t.id) && !not.some((n) => famOf(n) === t.family));
+  if (!cand.length) return null;
+  const w = cand.map((t) => 1 / (1 + (heard[t.id] || 0)));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < cand.length; i++) { r -= w[i]; if (r <= 0) return cand[i]; }
+  return cand[cand.length - 1];
+}
+function choosePair() {
+  const ids = new Set(S.songs.map((t) => t.id));
+  const past = hist().filter((h) => h.axis === S.axis && ids.has(h.a) && ids.has(h.b));
+  const r = Math.random();
+  if (past.length >= 10 && r < 0.05) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.a, b: p.b, type: "repeat" }; }
+  if (past.length >= 10 && r < 0.10) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.b, b: p.a, type: "reversed" }; }
+  const heard = heardCount();
+  const bySplit = {};
+  for (const t of S.songs) (bySplit[t.split] = bySplit[t.split] || []).push(t);
+  const splits = Object.keys(bySplit).filter((s) => new Set(bySplit[s].map((t) => t.family)).size >= 2);
+  if (splits.length && Math.random() < 0.8) {
+    const s = splits[Math.floor(Math.random() * splits.length)];
+    const a = pick(bySplit[s], heard, []); const b = a && pick(bySplit[s], heard, [a.id]);
+    if (a && b) return { a: a.id, b: b.id, type: "within" };
+  }
+  const a = pick(S.songs, heard, []);
+  const b = a && (pick(S.songs.filter((t) => t.split !== a.split), heard, [a.id]) || pick(S.songs, heard, [a.id]));
+  return a && b ? { a: a.id, b: b.id, type: "bridge" } : null;
+}
+// the part that needs taps most (not ready yet, fewest taps), kept for a few rounds
+function chooseAxis() {
+  if (S.axis && S.left > 0) return;
+  const taps = (S.prog && S.prog.taps) || {}, ready = new Set((S.prog && S.prog.ready) || []);
+  const score = (k) => (ready.has(k) ? 1e6 : 0) + (taps[k] || 0) + Math.random() * 10;
+  S.axis = AXES.map((a) => a[0]).sort((x, y) => score(x) - score(y))[0];
+  S.left = STREAK;
+}
+function credit(t) {
+  if (!t) return "";
+  const lic = t.license_url ? ` · <a href="${esc(t.license_url)}" target="_blank" rel="noopener">CC</a>` : "";
+  const title = t.page_url ? `<a href="${esc(t.page_url)}" target="_blank" rel="noopener">${esc(t.title)}</a>` : esc(t.title);
+  return `${title}<br>${esc(t.artist)}${lic}`;
+}
+function nextRound() {
+  chooseAxis();
+  const [, n, q, hint, not] = AX[S.axis];
+  $("part").textContent = n;
+  $("prompt").textContent = q;
+  $("notThis").textContent = [hint, "not the one you like more", not].filter(Boolean).join(" · ");
+  S.pair = choosePair(); S.played = { A: 0, B: 0 }; S.t0 = Date.now();
+  if (!S.pair) { $("play").hidden = true; $("wait").hidden = false; return; }
+  for (const [k, id] of [["A", S.pair.a], ["B", S.pair.b]]) {
+    const t = S.songs.find((s) => s.id === id);
+    $("aud" + k).pause(); $("aud" + k).src = t.audio_url; $("credit" + k).innerHTML = credit(t);
+  }
+  $("knewA").checked = $("knewB").checked = false;
+  gate(); learning();
+}
+function gate() {
+  const need = S.axis === "form_repetition" ? FORM_LISTEN : MIN_LISTEN;
+  const a = S.played.A >= need, b = S.played.B >= need;
+  $("cardA").classList.toggle("heard", a); $("cardB").classList.toggle("heard", b);
+  document.querySelectorAll(".answers [data-ans]").forEach((x) => (x.disabled = !(a && b)));
+  $("listenHint").textContent = a && b ? "Now pick one!" : !a && !b ? "Listen to A and B" : `Now listen to ${a ? "B" : "A"}`;
+  $("listenHint").className = "label" + (a && b ? "" : " dim");
+}
+
+// ------------------------------------------------------------------ answering
+function answer(outcome) {
+  const item = { axis: S.axis, a: S.pair.a, b: S.pair.b, outcome, pair_type: S.pair.type, rt_ms: Date.now() - S.t0,
+                 play_a_s: Math.round(S.played.A), play_b_s: Math.round(S.played.B), knew_a: $("knewA").checked, knew_b: $("knewB").checked,
+                 client_id: uuid() };
+  const q = store.get("queue", []); q.push(item); store.set("queue", q);
+  const h = hist(); h.push({ axis: S.axis, a: S.pair.a, b: S.pair.b }); store.set("hist", h.slice(-3000));
+  if (S.prog) S.prog.taps[S.axis] = (S.prog.taps[S.axis] || 0) + 1;
+  $("audA").pause(); $("audB").pause();
+  S.left -= 1;
+  if (q.length >= 5) flush();
+  status(true);
+  nextRound();
+}
+document.querySelectorAll("[data-ans]").forEach((b) => b.addEventListener("click", () => answer(b.dataset.ans)));
+async function flush() {
+  const q = store.get("queue", []);
+  if (!q.length) return status();
+  const batch = q.slice(0, 50);
+  try {
+    await api("/api/game/taps", { method: "POST", json: { player: S.player, items: batch }, keepalive: true });
+    store.set("queue", store.get("queue", []).filter((x) => !batch.some((b) => b.client_id === x.client_id)));
+    status();
+  } catch (e) {
+    if (/could not save|bad/.test(e.message)) store.set("queue", store.get("queue", []).filter((x) => !batch.some((b) => b.client_id === x.client_id)));
+    else say("No internet · your taps are saved", true);
+  }
+}
+function status(bump = false) {
+  const mine = hist().length;
+  say(mine ? `★ ${mine} done` : "");
+  if (bump) { $("msg").classList.remove("pop"); void $("msg").offsetWidth; $("msg").classList.add("pop"); }
+}
+// how far along the current part is
+function learning() {
+  if (!S.prog) return ($("learn").innerHTML = "");
+  const have = S.prog.taps[S.axis] || 0, goal = S.prog.tap_goal || 150, ready = (S.prog.ready || []).includes(S.axis);
+  $("learn").innerHTML = ready
+    ? `<span class="ok small">✓ ${esc(AX[S.axis][1])} is ready · keep going, it gets better</span>`
+    : `${meter(have, goal)}<span class="dim small">${esc(AX[S.axis][1])} · it's learning · ${have} / ${goal}</span>`;
+}
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
+document.addEventListener("keydown", (e) => {
+  if ($("play").hidden || e.target.tagName === "INPUT" || $("help").open) return;
+  const m = { "1": "a_more", "2": "about_same", "3": "b_more" }[e.key];
+  const b = m && document.querySelector(`.answers [data-ans="${m}"]`);
+  if (b && !b.disabled) b.click();
+});
+
+// ------------------------------------------------------------------ start
+(async () => {
+  if (!store.get("seenGame", 0)) help();
+  try {
+    const [s, p] = await Promise.all([api("/api/game/songs"), api("/api/game/progress").catch(() => null)]);
+    S.songs = s.songs || []; S.prog = p;
+  } catch (e) { $("wait").hidden = false; return; }
+  if (S.songs.length < 2) { $("wait").hidden = false; return; }
+  $("play").hidden = false;
+  nextRound(); status(); flush();
+})();
+</script>
+</body>
+</html>

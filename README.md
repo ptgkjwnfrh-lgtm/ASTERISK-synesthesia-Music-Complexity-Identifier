@@ -116,58 +116,52 @@ pytest
 
 ## Web app
 
-`web/app.py` is a FastAPI app with a one-page front end (`web/index.html`),
-deployable on Vercel as is (`[tool.vercel]` in `pyproject.toml`, limits in
-`vercel.json`).
+A FastAPI app (`web/`), deployable on Vercel as is (`[tool.vercel]` in
+`pyproject.toml`, limits and schedules in `vercel.json`).
 
-- The browser decodes the file and resamples it to 22.05 kHz before upload.
-- With a **private Vercel Blob store** connected (`BLOB_READ_WRITE_TOKEN`),
-  full tracks up to 12 min are uploaded with a short-lived scoped token,
-  analysed once and deleted.
-- Without one, a mono excerpt of up to ~99 s is sent in the request body
-  (4.5 MB limit) and the full-track axis is reported out of scope.
-- Until a listener-trained bundle is released, every axis abstains and the
-  page shows the evidence layer per axis.
+- **`/` — the game.** One player, no sign-in. Play A and B (8 s each, 45 s
+  for Shape), tap *A*, *Same*, *B* or *Don't know*. The page picks the part
+  that needs taps most and keeps it for a few rounds. Pairs are mostly within
+  one split, with a few bridge, repeat and reversed pairs for the agreement
+  checks. Taps queue on the device and send in batches. A pop-up explains it
+  on first visit (`?` brings it back).
+- **`/try` — check a song.** The browser decodes the file and resamples it to
+  22.05 kHz, uploads it to a private bucket with a short-lived signed URL;
+  it is analysed once and deleted. Without a database, a mono excerpt of up
+  to ~99 s goes in the request body (4.5 MB limit) instead.
 
-Run locally:
+### One database
+
+Every song, tap and trained model lives in one Supabase project (schema in
+`supabase/migrations/`). Players are anonymous: an id kept on their device.
+
+- **Songs** come from Jamendo's free Creative Commons catalog. Each is
+  admitted, measured once, grouped with other versions of the same recording
+  (audio fingerprint) and credited (title, artist, licence) in the game.
+- **Grow** (`/api/cron/grow`, every 30 min) adds songs until there are
+  `TARGET_SONGS`.
+- **Train** (`/api/cron/train`, daily) fits every part with enough taps and
+  gates it; a passing part is used by `/try` at once.
+
+| Variable | What |
+|---|---|
+| `SUPABASE_URL` | the project URL |
+| `SUPABASE_SECRET_KEY` | the project's secret key (server only) |
+| `JAMENDO_CLIENT_ID` | free, from devportal.jamendo.com |
+| `CRON_SECRET` | 16+ random characters; guards the two scheduled routes |
+| `TARGET_SONGS` | optional, default 400 |
+
+Run locally (SQLite and a folder instead of Supabase):
 
 ```bash
 pip install -e ".[dev]" uvicorn
-uvicorn web.app:app --reload
+ASTERISK_DATA_DIR=./data uvicorn web.app:app --reload
 ```
 
-API: `GET /api/health`, `POST /api/upload-token`, `POST /api/analyze`,
-`POST /api/analyze-direct`; schema at `/api/docs`.
-
-### Studio (`/studio`)
-
-Where listeners rate and the owner trains. Needs a private Blob store and two
-environment variables:
-
-| Variable | Who | Can |
-|---|---|---|
-| `STUDIO_CODE` | listeners | rate pairs, see the report |
-| `OWNER_CODE` | owner | also add/remove tracks, train, plan |
-
-A pop-up explains each page on first visit (`?` brings it back).
-
-- **Listen** — pick a part (Beat, Chords, Tune, Parts, Sounds, Shape,
-  Loud / soft), play A and B (8 s each, 45 s for Shape), tap *A*, *Same*,
-  *B* or *Don't know*. Pairs are mostly within one split, with a few bridge,
-  repeat and reversed pairs for the agreement checks. Taps queue on the
-  device and send in batches. The full rubric wording is in
-  `asterisk_complexity.axes.RUBRICS`; the page shows a plain-words version.
-- **Songs** — add music you hold the rights to. Each passes admission, gets
-  its features measured once, and is grouped with other versions of the same
-  recording (audio fingerprint) so they share a split.
-- **Teach** — one button. Parts with enough taps are fitted and gated; bars
-  show what is still missing. A passing part is used by `/` at once.
-- **Plan** — simulated listeners: would this many songs, people and taps work?
-- **Try** — `/` with a studio code saved in the browser also shows guesses
-  for parts that are held back.
-
-Locally, `ASTERISK_DATA_DIR=./data STUDIO_CODE=a OWNER_CODE=b uvicorn web.app:app`
-uses a folder instead of Blob.
+API: `GET /api/game/songs`, `POST /api/game/taps`, `GET /api/game/progress`,
+`GET /api/health`, `POST /api/upload-target`, `POST /api/analyze`,
+`POST /api/analyze-direct`; schema at `/api/docs`. The full rubric wording is
+in `asterisk_complexity.axes.RUBRICS`; the game shows a plain-words version.
 
 ## What happens to an input
 

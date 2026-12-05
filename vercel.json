@@ -3,7 +3,11 @@
   "functions": {
     "web/app.py": {
       "maxDuration": 300,
-      "excludeFiles": "{tests/**,docs/**,scripts/**,examples/**,config/**,.github/**}"
+      "excludeFiles": "{tests/**,docs/**,scripts/**,examples/**,config/**,supabase/**,.github/**}"
     }
+  },
+  "schedules": {
+    "grow": { "schedule": "*/30 * * * *", "path": "/api/cron/grow", "requestMethod": "GET" },
+    "train": { "schedule": "17 9 * * *", "path": "/api/cron/train", "requestMethod": "GET" }
   }
 }

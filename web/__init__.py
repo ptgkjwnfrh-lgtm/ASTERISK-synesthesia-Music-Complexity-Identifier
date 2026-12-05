@@ -1,1 +1,1 @@
-"""Web front end, HTTP API and rating studio."""
+"""Web front end: the listening game, the song checker and their API."""

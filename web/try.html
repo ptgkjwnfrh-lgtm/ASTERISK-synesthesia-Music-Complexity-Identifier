@@ -52,7 +52,7 @@
         <li><b>→</b>Tap GO.<br>Wait about a minute.</li>
         <li><b>★</b>See how tricky each part is.<br>Big number = more tricky.</li>
         <li><b>◷</b>No number yet?<br>It's still learning.</li>
-        <li><b>☝&#xFE0E;</b>Help it learn:<br>play the game in the Studio.</li>
+        <li><b>☝&#xFE0E;</b>Help it learn:<br>play the game.</li>
       </ol>
       <button class="btn primary" id="helpOk">Got it</button>
     </div>
@@ -71,7 +71,7 @@
 
   <section id="out" class="result" hidden></section>
 
-  <footer>We don't keep your song · <a href="/studio">Studio ↗</a></footer>
+  <footer>We don't keep your song · <a href="/">Play the game ↗</a></footer>
 </main>
 
 <script>
@@ -134,11 +134,8 @@ function wav(buf) {
   return new Blob([out], { type: "audio/wav" });
 }
 
-const CODE = (() => { try { return JSON.parse(localStorage.getItem("asterisk.code")) || ""; } catch { return ""; } })();
-const CODE_H = CODE ? { "x-studio-code": CODE } : {};
-
 async function postJSON(url, body) {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...CODE_H }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
   return j;
@@ -147,23 +144,18 @@ async function postJSON(url, body) {
 async function fullTrack(buf) {
   const audio = wav(await resample(buf, Math.min(2, buf.numberOfChannels), 720));
   say("Sending…");
-  const t = await postJSON("/api/upload-token", { type: "blob.generate-client-token", payload: {} });
-  const put = await fetch(`https://vercel.com/api/blob/?pathname=${encodeURIComponent(t.pathname)}`, {
-    method: "PUT", body: audio,
-    headers: { authorization: `Bearer ${t.clientToken}`, "x-api-version": "13", "x-vercel-blob-store-id": t.storeId,
-               "x-vercel-blob-access": "private", "x-content-type": "audio/wav", "x-content-length": String(audio.size) },
-  });
-  const blob = await put.json().catch(() => ({}));
-  if (!put.ok || !blob.url) throw new Error((blob.error && blob.error.message) || "✕ Couldn't send it");
+  const t = await postJSON("/api/upload-target", {});
+  const put = await fetch(t.url, { method: t.method || "PUT", body: audio, headers: { "content-type": "audio/wav", ...(t.headers || {}) } });
+  if (!put.ok) throw new Error("✕ Couldn't send it");
   say("Listening… about 1 min");
-  return postJSON("/api/analyze", { url: blob.url, rights_confirmed: true, full_track: true, research: !!CODE });
+  return postJSON("/api/analyze", { path: t.path, rights_confirmed: true, full_track: true });
 }
 
 async function excerpt(buf) {
   const maxS = Math.floor(((health ? health.direct_max_bytes : 4.4e6) - 44) / (SR * 2));
   const audio = wav(await resample(buf, 1, maxS));
   say("Listening…");
-  const r = await fetch(`/api/analyze-direct?rights_confirmed=1${CODE ? "&research=1" : ""}`, { method: "POST", headers: { "content-type": "audio/wav", ...CODE_H }, body: audio });
+  const r = await fetch("/api/analyze-direct?rights_confirmed=1", { method: "POST", headers: { "content-type": "audio/wav" }, body: audio });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
   return j;
