@@ -187,7 +187,7 @@ def progress() -> dict:
 
 
 EXTRA_KEYS = {"seeks_a", "seeks_b", "replays_a", "replays_b", "share_a", "share_b", "glitch_a", "glitch_b",
-              "picked", "prompt", "history"}
+              "picked", "prompt", "history", "explain"}
 
 
 def _extra(v) -> dict:

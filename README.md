@@ -128,7 +128,10 @@ A FastAPI app (`web/`), deployable on Vercel as is (`[tool.vercel]` in
   songs are credited), every third round pairs two pool songs (within-split or
   bridge) so the comparison graph stays connected, ~5% exact and ~5% reversed
   repeats, and each answer logs listening time, playback share, seeks,
-  replays, glitches and familiarity. Uploaded songs are measured once and kept
+  replays, glitches, familiarity and how often the player asked what the
+  part means. A "?" beside each part explains it in plain words (shown on
+  its own the first time it comes up). New players start with Beat and
+  Loud / soft; Tune and Parts open after 10 answers, the rest after 25. Uploaded songs are measured once and kept
   as numbers only; their audio is deleted and never played to anyone else.
 - **`/try` — check a song.** The browser decodes the file and resamples it to
   22.05 kHz, uploads it to a private bucket with a short-lived signed URL;

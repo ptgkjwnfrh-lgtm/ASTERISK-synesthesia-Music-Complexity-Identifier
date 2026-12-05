@@ -40,7 +40,10 @@
   .bar { position:relative; width:100%; height:18px; cursor:pointer; }
   .bar::before { content:""; position:absolute; left:0; right:0; top:50%; border-top:var(--hair) solid var(--line); }
   .bar i { position:absolute; left:0; top:calc(50% - 1px); height:2px; width:0; background:var(--ink); box-shadow:var(--glow); border-radius:2px; }
-  .part { margin:0; font:400 12px/1 var(--mich); letter-spacing:.2em; text-transform:uppercase; color:var(--mid); }
+  .part { margin:0; display:flex; gap:8px; justify-content:center; align-items:center; font:400 12px/1 var(--mich); letter-spacing:.2em; text-transform:uppercase; color:var(--mid); }
+  .part .btn { padding:6px 10px; }
+  .big { font:400 40px/1 system-ui, sans-serif; color:var(--ink); text-shadow:var(--glow); }
+  .tip { font-size:14px; line-height:1.5; }
   .q { font:400 clamp(15px, 4.4vw, 19px)/1.4 var(--mich); letter-spacing:.06em; text-transform:uppercase; text-shadow:var(--glow); max-width:520px; margin:6px 0 8px; }
   .answers { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; max-width:520px; }
   .answers .btn { padding:22px 6px; font-size:16px; }
@@ -88,6 +91,18 @@
     </div>
   </dialog>
 
+  <!-- what a part means, in kid words -->
+  <dialog id="explain">
+    <div class="card">
+      <span class="big" id="exSym"></span>
+      <h2 id="exName"></h2>
+      <p class="tip" id="exWhat"></p>
+      <p class="label">Listen for</p>
+      <p class="tip dim" id="exTip"></p>
+      <button class="btn primary" id="exOk">Got it</button>
+    </div>
+  </dialog>
+
   <!-- HOME: search, upload, song list -->
   <section id="home">
     <input id="q" type="search" placeholder="Type in your favorite song" autocomplete="off" enterkeyhint="search">
@@ -110,7 +125,7 @@
   <section id="play" hidden>
     <button class="btn ghost small" id="back">‹ Songs</button>
     <div class="song" id="mine"></div>
-    <div><p class="part" id="part"></p><p class="q" id="prompt"></p><p class="dim small" id="notThis"></p></div>
+    <div><p class="part"><span id="part"></span><button class="btn ghost small" id="partHelp" aria-label="What does this mean?">?</button></p><p class="q" id="prompt"></p><p class="dim small" id="notThis"></p></div>
     <div class="pair">
       <div class="card" id="cardA"><b class="side">A</b><audio id="audA" preload="none"></audio>
         <div class="player" data-for="audA" data-k="A"><button class="btn primary" data-play aria-label="Play A">▶</button><div class="bar"><i></i></div></div>
@@ -148,6 +163,23 @@ const AXES = [
 ];
 const PROMPT = "plain-2";  // version of the wording above
 const AX = Object.fromEntries(AXES.map((a) => [a[0], a]));
+// key: symbol, what it is, what to listen for
+const EXPLAIN = {
+  rhythm_meter: ["♩ ♩", "The part you clap or stomp to.", "Tap your foot. Is it easy to keep up, or hard?"],
+  harmony_tonality: ["♫", "The background notes that set the mood, happy or sad.", "Can you guess what comes next? Hard to guess = more complex."],
+  melody_voice_leading: ["♪", "The part you'd hum or sing along to.", "Try to hum it back. Hard to hum = more complex."],
+  texture_arrangement: ["≡", "How many things play at the same time.", "Count the layers: drums, bass, voice… More doing their own thing = more complex."],
+  timbre_sound_design: ["◈", "What the instruments sound like: smooth, buzzy, sparkly.", "Do the sounds change and move around a lot?"],
+  form_repetition: ["↝", "How the song changes from start to end.", "Does it keep repeating, or keep going somewhere new?"],
+  dynamics_expression: ["◢", "How much it goes from quiet to loud.", "Listen for big jumps from soft to loud, and punchy hits."],
+};
+// new players start with the easiest parts; more open up as they play
+const LEVELS = [
+  [0, ["rhythm_meter", "dynamics_expression"]],
+  [10, ["melody_voice_leading", "texture_arrangement"]],
+  [25, ["harmony_tonality", "timbre_sound_design", "form_repetition"]],
+];
+const unlocked = () => LEVELS.filter(([n]) => hist().length >= n).flatMap(([, ks]) => ks);
 const SR = 22050;
 const MIN_LISTEN = 8;      // seconds of each song before answering
 const FORM_LISTEN = 45;    // shape needs longer listening
@@ -251,6 +283,16 @@ function wav(buf) {
 
 // ------------------------------------------------------------------ players (listening time, seeks, replays, glitches)
 const fresh = () => ({ played: 0, seeks: 0, plays: 0, glitch: 0 });
+
+// ------------------------------------------------------------------ what does this part mean?
+function explain(manual) {
+  const [sym, what, tip] = EXPLAIN[S.axis];
+  $("exSym").textContent = sym; $("exName").textContent = AX[S.axis][1]; $("exWhat").textContent = what; $("exTip").textContent = tip;
+  if (manual && S.t) S.t.explain += 1;  // which words confuse people
+  if (!$("explain").open) $("explain").showModal();
+}
+$("partHelp").addEventListener("click", () => explain(true));
+$("exOk").addEventListener("click", () => $("explain").close());
 for (const k of ["A", "B"]) {
   const a = $("aud" + k); let last = null;
   a.addEventListener("play", () => { last = a.currentTime; if (S.t) S.t[k].plays += 1; });
@@ -315,7 +357,7 @@ function chooseAxis() {
   if (S.axis && S.left > 0) return;
   const taps = (S.prog && S.prog.taps) || {}, ready = new Set((S.prog && S.prog.ready) || []);
   const score = (k) => (ready.has(k) ? 1e6 : 0) + (taps[k] || 0) + Math.random() * 10;
-  S.axis = AXES.map((a) => a[0]).sort((x, y) => score(x) - score(y))[0];
+  S.axis = unlocked().sort((x, y) => score(x) - score(y))[0];
   S.left = STREAK;
 }
 
@@ -343,10 +385,13 @@ async function nextRound() {
     try { await api("/api/game/ensure", { method: "POST", json: { ids: need } }); for (const id of need) { const s = song(id); if (s && !S.pool.includes(s)) S.pool.push({ ...s, status: "queued" }); } }
     catch (e) { say("Can't load that song · pick another", true); return; }
   }
-  S.t = { A: fresh(), B: fresh(), t0: Date.now() };
+  S.t = { A: fresh(), B: fresh(), t0: Date.now(), explain: 0 };
   for (const [k, id] of [["A", S.pair.a], ["B", S.pair.b]]) { $("aud" + k).pause(); $("aud" + k).src = S.local[id] || song(id).audio_url; }
   $("knewA").checked = $("knewB").checked = false; $("why").value = "";
   gate(); learning();
+  // the first time a part comes up, explain it
+  const seen = store.get("seenParts", []);
+  if (!seen.includes(S.axis) && !$("help").open) { store.set("seenParts", [...seen, S.axis]); explain(false); }
 }
 function gate() {
   const need = S.axis === "form_repetition" ? FORM_LISTEN : MIN_LISTEN;
@@ -373,7 +418,7 @@ function answer(outcome) {
                  note: $("why").value.trim().slice(0, 500), client_id: uuid(),
                  extra: { seeks_a: S.t.A.seeks, seeks_b: S.t.B.seeks, replays_a: Math.max(0, S.t.A.plays - 1), replays_b: Math.max(0, S.t.B.plays - 1),
                           share_a: share("A"), share_b: share("B"), glitch_a: S.t.A.glitch, glitch_b: S.t.B.glitch,
-                          picked, prompt: PROMPT, history: hist().length } };
+                          picked, prompt: PROMPT, history: hist().length, explain: S.t.explain } };
   const q = store.get("queue", []); q.push(item); store.set("queue", q);
   const h = hist(); h.push({ axis: S.axis, a: S.pair.a, b: S.pair.b }); store.set("hist", h.slice(-3000));
   if (S.prog) S.prog.taps[S.axis] = (S.prog.taps[S.axis] || 0) + 1;
@@ -418,7 +463,7 @@ function learning() {
 }
 document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
 document.addEventListener("keydown", (e) => {
-  if ($("play").hidden || ["INPUT", "TEXTAREA"].includes(e.target.tagName) || $("help").open) return;
+  if ($("play").hidden || ["INPUT", "TEXTAREA"].includes(e.target.tagName) || $("help").open || $("explain").open) return;
   const m = { "1": "a_more", "2": "about_same", "3": "b_more" }[e.key];
   const b = m && document.querySelector(`.answers [data-ans="${m}"]`);
   if (b && !b.disabled) b.click();

@@ -60,11 +60,11 @@ def test_note_and_details_are_kept(client):
     ids = _seed()
     item = {"axis": "melody_voice_leading", "a": ids[2], "b": ids[3], "outcome": "about_same", "client_id": "n1",
             "note": "  both hum the same line  ", "pair_type": "pick-within",
-            "extra": {"seeks_a": 2, "share_b": 0.5, "picked": "a", "prompt": "plain-2", "sneaky": "x" * 999}}
+            "extra": {"seeks_a": 2, "share_b": 0.5, "picked": "a", "prompt": "plain-2", "explain": 1, "sneaky": "x" * 999}}
     assert client.post("/api/game/taps", json={"player": PLAYER, "items": [item]}).status_code == 200
     t = dbm.from_env().taps()[0]
     assert t["note"] == "both hum the same line" and t["pair_type"] == "pick-within"
-    assert t["extra"] == {"seeks_a": 2, "share_b": 0.5, "picked": "a", "prompt": "plain-2"}
+    assert t["extra"] == {"seeks_a": 2, "share_b": 0.5, "picked": "a", "prompt": "plain-2", "explain": 1}
 
 
 def test_list_falls_back_to_the_pool_and_ensure_checks_songs(client):
