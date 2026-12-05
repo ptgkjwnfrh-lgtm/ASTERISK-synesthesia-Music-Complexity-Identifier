@@ -1,0 +1,121 @@
+{
+ "asset_id": "ast_asset_demo",
+ "scope": "full_master",
+ "model_version": "complexity-4.0.0",
+ "reference_version": "global-1.0",
+ "policy_version": "complexity-policy-1.0",
+ "overall_score": null,
+ "versions": {
+  "package": "4.0.0a1",
+  "decoder": "libsndfile/1.2.2 via soundfile/0.14.0",
+  "analysis_sr": 22050,
+  "extractors": {
+   "rhythm_meter": "rhythm-1.0.0",
+   "harmony_tonality": "harmony-1.0.0",
+   "melody_voice_leading": "melody-1.0.0",
+   "texture_arrangement": "texture-1.0.0",
+   "timbre_sound_design": "timbre-1.0.0",
+   "form_repetition": "form-1.0.0",
+   "dynamics_expression": "dynamics-1.0.0"
+  },
+  "policy_sha256": "563c5994cf9a850470aad5b7a851e085961ca097fe4e9b84700d01f03a905357",
+  "python": "3.13.18"
+ },
+ "admission": {
+  "admitted": true,
+  "reasons": [],
+  "sha256": "4894c9da3a7ef14e63f9fc695848ae67240f8380ce04fc08b87e4efa3cfb1b63",
+  "duplicate_of": null,
+  "fingerprint_ber": null,
+  "technical": {
+   "duration_s": 75.84235827664399,
+   "channels": 2,
+   "source_sr": 22050,
+   "peak_dbfs": -1.0122000067114623,
+   "clipped_fraction": 0.0,
+   "silence_fraction": 0.01928374655647383,
+   "dc_offset": 0.00022883813653606921,
+   "non_finite": false,
+   "integrated_lufs": -13.908329169154882,
+   "noise_floor_db": -20.996435165405273,
+   "music_fraction": 1.0,
+   "music_fraction_method": "scheirer_slaney_proxy_v1",
+   "problems": []
+  }
+ },
+ "research_only": true,
+ "status": "profile_not_supported",
+ "profile": {
+  "rhythm_meter": {
+   "score": null,
+   "interval_90": null,
+   "status": "interval_too_wide",
+   "support": "validated",
+   "literal_evidence": [],
+   "reason_codes": [
+    "width_69.5_gt_30"
+   ]
+  },
+  "harmony_tonality": {
+   "score": null,
+   "interval_90": null,
+   "status": "interval_too_wide",
+   "support": "validated",
+   "literal_evidence": [],
+   "reason_codes": [
+    "width_76.2_gt_30"
+   ]
+  },
+  "melody_voice_leading": {
+   "score": null,
+   "interval_90": null,
+   "status": "insufficient_evidence",
+   "support": "unstable_salient_pitch",
+   "literal_evidence": [],
+   "reason_codes": [
+    "unstable_salient_pitch"
+   ]
+  },
+  "texture_arrangement": {
+   "score": null,
+   "interval_90": null,
+   "status": "interval_too_wide",
+   "support": "validated",
+   "literal_evidence": [],
+   "reason_codes": [
+    "width_99.4_gt_30"
+   ]
+  },
+  "timbre_sound_design": {
+   "score": null,
+   "interval_90": null,
+   "status": "interval_too_wide",
+   "support": "validated",
+   "literal_evidence": [],
+   "reason_codes": [
+    "width_99.4_gt_30"
+   ]
+  },
+  "form_repetition": {
+   "score": null,
+   "interval_90": null,
+   "status": "interval_too_wide",
+   "support": "validated",
+   "literal_evidence": [],
+   "reason_codes": [
+    "width_99.4_gt_30"
+   ]
+  },
+  "dynamics_expression": {
+   "score": null,
+   "interval_90": null,
+   "status": "interval_too_wide",
+   "support": "validated",
+   "literal_evidence": [],
+   "reason_codes": [
+    "width_99.4_gt_30"
+   ]
+  }
+ },
+ "sensory_language": null
+}

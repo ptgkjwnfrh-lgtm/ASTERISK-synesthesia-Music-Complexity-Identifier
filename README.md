@@ -34,6 +34,16 @@ tested. **No human comparison data exist yet**, so no axis model is trained on
 real judgements: without a bundle, every axis returns `dependency_unavailable`,
 and bundles trained on simulated panels are always marked `research_only`.
 
+First end-to-end run (`scripts/audio_lab_demo.py`, 240 synthetic tracks,
+simulated listeners whose latent is each piece's design setting): challenge
+rank correlation with the simulated latent was 0.84 harmony, 0.61 rhythm,
+0.40 form, 0.38 texture, 0.25 dynamics, 0.13 melody and −0.25 timbre, with
+median intervals of 72–99 points. Every axis was withheld and the profile
+status was `profile_not_supported`
+([`examples/sample_profile_abstained.json`](examples/sample_profile_abstained.json)).
+That is the intended behaviour at this data size, and it shows which
+extractors need work before the human pilot (melody, timbre, dynamics).
+
 Read open issue **O-01** in `docs/DECISIONS.md` before preregistering: the
 18- and 30-point interval rules imply very high model–human agreement.
 
