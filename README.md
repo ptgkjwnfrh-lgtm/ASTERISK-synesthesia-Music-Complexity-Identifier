@@ -149,20 +149,22 @@ environment variables:
 | `STUDIO_CODE` | listeners | rate pairs, see the report |
 | `OWNER_CODE` | owner | also add/remove tracks, train, plan |
 
-- **Rate** — pick an axis, play A and B (at least 8 s each, 45 s for form),
-  answer *A + / = / B +* or *Skip*. Pairs
-  are mostly within one split, with a few bridge, repeat and reversed pairs
-  for the agreement checks. Ratings queue on the device and send in batches.
-- **Library** — add tracks you hold the rights to. Each passes admission,
-  gets its features measured once, and is grouped with other versions of the
-  same recording (audio fingerprint) so they share a split.
-- **Train** — one button. Axes with enough data are fitted and gated; the
-  report says what each axis still needs. A passing axis is used by `/` at
-  once.
-- **Plan** — simulated listeners: what a given number of tracks, listeners
-  and ratings would give.
-- **Test** — `/` with a studio code saved in the browser also shows test
-  estimates for axes that are held back.
+A pop-up explains each page on first visit (`?` brings it back).
+
+- **Listen** — pick a part (Beat, Chords, Tune, Parts, Sounds, Shape,
+  Loud / soft), play A and B (8 s each, 45 s for Shape), tap *A*, *Same*,
+  *B* or *Don't know*. Pairs are mostly within one split, with a few bridge,
+  repeat and reversed pairs for the agreement checks. Taps queue on the
+  device and send in batches. The full rubric wording is in
+  `asterisk_complexity.axes.RUBRICS`; the page shows a plain-words version.
+- **Songs** — add music you hold the rights to. Each passes admission, gets
+  its features measured once, and is grouped with other versions of the same
+  recording (audio fingerprint) so they share a split.
+- **Teach** — one button. Parts with enough taps are fitted and gated; bars
+  show what is still missing. A passing part is used by `/` at once.
+- **Plan** — simulated listeners: would this many songs, people and taps work?
+- **Try** — `/` with a studio code saved in the browser also shows guesses
+  for parts that are held back.
 
 Locally, `ASTERISK_DATA_DIR=./data STUDIO_CODE=a OWNER_CODE=b uvicorn web.app:app`
 uses a folder instead of Blob.

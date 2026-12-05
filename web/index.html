@@ -26,56 +26,84 @@
   .ev span { color:var(--mid); }
   .facts { display:flex; flex-wrap:wrap; gap:8px 18px; justify-content:center; color:var(--mid); font:400 9px/1.6 var(--mich); letter-spacing:.14em; text-transform:uppercase; }
   .facts b { color:var(--ink); font-weight:400; text-shadow:var(--glow); }
+  .who { display:flex; justify-content:center; margin-top:10px; }
+  dialog { border:0; padding:0; background:none; color:var(--ink); max-width:min(420px, 92vw); width:100%; }
+  dialog::backdrop { background:rgba(1, 3, 4, 0.72); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  dialog .card { gap:14px; padding:24px 18px; background:var(--sheen), var(--bg); }
+  .steps { display:grid; gap:12px; width:100%; margin:0; padding:0; list-style:none; }
+  .steps li { display:grid; gap:4px; justify-items:center; font-size:14px; }
+  .steps b { font:400 22px/1 system-ui, sans-serif; color:var(--ink); text-shadow:var(--glow); }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1 class="mark"><span class="star">*</span>ASTERISK</h1>
-    <p class="tag">synesthesia · seven axes</p>
+    <p class="tag">how tricky is your song?</p>
+    <div class="who"><button class="btn ghost small" id="helpBtn" aria-label="How it works">?</button></div>
   </header>
+
+  <dialog id="help">
+    <div class="card">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><b>+</b>Tap PICK A SONG.<br>Choose one.</li>
+        <li><b>✓</b>Is it your music?<br>Tick the box.</li>
+        <li><b>→</b>Tap GO.<br>Wait about a minute.</li>
+        <li><b>★</b>See how tricky each part is.<br>Big number = more tricky.</li>
+        <li><b>◷</b>No number yet?<br>It's still learning.</li>
+        <li><b>☝&#xFE0E;</b>Help it learn:<br>play the game in the Studio.</li>
+      </ol>
+      <button class="btn primary" id="helpOk">Got it</button>
+    </div>
+  </dialog>
 
   <form id="f">
     <label class="pick card">
       <input id="file" type="file" accept="audio/*">
-      <b id="fname">+ Track</b>
-      <small>45s – 12m</small>
+      <b id="fname">+ Pick a song</b>
+      <small>Up to 12 minutes</small>
     </label>
-    <label class="check"><input id="rights" type="checkbox"> I own the rights</label>
-    <button id="go" class="btn primary" type="submit" disabled>Analyse</button>
+    <label class="check"><input id="rights" type="checkbox"> This music is mine to use</label>
+    <button id="go" class="btn primary" type="submit" disabled>Go</button>
     <div id="status"></div>
   </form>
 
   <section id="out" class="result" hidden></section>
 
-  <footer>Not stored</footer>
+  <footer>We don't keep your song · <a href="/studio">Studio ↗</a></footer>
 </main>
 
 <script>
 const SR = 22050;
 const AXES = [
-  ["rhythm_meter", "Rhythm", "rhythm"],
-  ["harmony_tonality", "Harmony", "harmony"],
-  ["melody_voice_leading", "Melody", "melody"],
-  ["texture_arrangement", "Texture", "texture"],
-  ["timbre_sound_design", "Timbre", "timbre"],
-  ["form_repetition", "Form", "form"],
-  ["dynamics_expression", "Dynamics", "dynamics"],
+  ["rhythm_meter", "Beat", "rhythm"],
+  ["harmony_tonality", "Chords", "harmony"],
+  ["melody_voice_leading", "Tune", "melody"],
+  ["texture_arrangement", "Parts", "texture"],
+  ["timbre_sound_design", "Sounds", "timbre"],
+  ["form_repetition", "Shape", "form"],
+  ["dynamics_expression", "Loud / soft", "dynamics"],
 ];
 const STATUS = {
-  complete: "✓", lower_confidence: "~ low confidence", insufficient_evidence: "✕ thin evidence",
-  out_of_distribution: "⚠ unusual", interval_too_wide: "~ unsure", slice_uncalibrated: "~ uncalibrated",
-  mnar_sensitive: "~ unstable", out_of_scope: "full track only", dependency_unavailable: "◷ not trained",
+  complete: "✓", lower_confidence: "Not very sure", insufficient_evidence: "Can't hear enough",
+  out_of_distribution: "Never heard one like this", interval_too_wide: "Not sure yet", slice_uncalibrated: "Not sure yet",
+  mnar_sensitive: "Not sure yet", out_of_scope: "Needs the whole song", dependency_unavailable: "◷ Still learning",
 };
 const $ = (id) => document.getElementById(id);
 const say = (t, err = false) => { $("status").textContent = t; $("status").className = err ? "err" : ""; };
 const nice = (s) => String(s).replace(/_/g, " ");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let health = null;
+const seen = () => { try { return localStorage.getItem("asterisk.seenTry") === "1"; } catch { return true; } };
+$("helpBtn").addEventListener("click", () => $("help").showModal());
+$("helpOk").addEventListener("click", () => { $("help").close(); try { localStorage.setItem("asterisk.seenTry", "1"); } catch {} });
+$("help").addEventListener("cancel", () => { try { localStorage.setItem("asterisk.seenTry", "1"); } catch {} });
+if (!seen()) $("help").showModal();
 fetch("/api/health").then((r) => r.json()).then((h) => (health = h)).catch(() => {});
 
 function ready() { $("go").disabled = !($("file").files.length && $("rights").checked); }
-$("file").addEventListener("change", () => { const f = $("file").files[0]; $("fname").textContent = f ? f.name : "+ Track"; ready(); });
+$("file").addEventListener("change", () => { const f = $("file").files[0]; $("fname").textContent = f ? f.name : "+ Pick a song"; ready(); });
 $("rights").addEventListener("change", ready);
 
 async function decode(file) {
@@ -118,7 +146,7 @@ async function postJSON(url, body) {
 
 async function fullTrack(buf) {
   const audio = wav(await resample(buf, Math.min(2, buf.numberOfChannels), 720));
-  say("↑");
+  say("Sending…");
   const t = await postJSON("/api/upload-token", { type: "blob.generate-client-token", payload: {} });
   const put = await fetch(`https://vercel.com/api/blob/?pathname=${encodeURIComponent(t.pathname)}`, {
     method: "PUT", body: audio,
@@ -126,15 +154,15 @@ async function fullTrack(buf) {
                "x-vercel-blob-access": "private", "x-content-type": "audio/wav", "x-content-length": String(audio.size) },
   });
   const blob = await put.json().catch(() => ({}));
-  if (!put.ok || !blob.url) throw new Error((blob.error && blob.error.message) || "✕ upload");
-  say("◷ ~1 min");
+  if (!put.ok || !blob.url) throw new Error((blob.error && blob.error.message) || "✕ Couldn't send it");
+  say("Listening… about 1 min");
   return postJSON("/api/analyze", { url: blob.url, rights_confirmed: true, full_track: true, research: !!CODE });
 }
 
 async function excerpt(buf) {
   const maxS = Math.floor(((health ? health.direct_max_bytes : 4.4e6) - 44) / (SR * 2));
   const audio = wav(await resample(buf, 1, maxS));
-  say("◷ excerpt");
+  say("Listening…");
   const r = await fetch(`/api/analyze-direct?rights_confirmed=1${CODE ? "&research=1" : ""}`, { method: "POST", headers: { "content-type": "audio/wav", ...CODE_H }, body: audio });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
@@ -145,10 +173,10 @@ $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("go").disabled = true; $("out").hidden = true;
   try {
-    say("…");
+    say("Opening…");
     const buf = await decode($("file").files[0]);
-    if (buf.duration < 45) throw new Error("✕ under 45s");
-    if (buf.duration > 720) throw new Error("✕ over 12m");
+    if (buf.duration < 45) throw new Error("✕ Too short");
+    if (buf.duration > 720) throw new Error("✕ Too long");
     const res = health && health.full_track_uploads ? await fullTrack(buf) : await excerpt(buf);
     render(res); say("");
   } catch (err) {
@@ -164,9 +192,9 @@ function fmt(v) {
 
 function render(r) {
   const out = $("out"); out.innerHTML = ""; out.hidden = false;
-  const label = { complete: ["✓ Complete", "ok"], complete_with_abstentions: ["◐ Partial", ""],
-                  profile_not_supported: ["◷ Not trained yet", ""],
-                  rejected: ["✕ Not admitted", "bad"] }[r.status] || [nice(r.status), ""];
+  const label = { complete: ["✓ Done", "ok"], complete_with_abstentions: ["✓ Some done", ""],
+                  profile_not_supported: ["◷ Still learning", ""],
+                  rejected: ["✕ Can't use this song", "bad"] }[r.status] || [nice(r.status), ""];
   const head = document.createElement("div");
   head.innerHTML = `<span class="badge ${label[1]}">${esc(label[0])}</span>`;
   out.append(head);
@@ -175,15 +203,16 @@ function render(r) {
   const facts = document.createElement("div"); facts.className = "facts";
   facts.innerHTML = [
     ["⏱", r.input ? `${Math.floor(r.input.duration_s / 60)}:${String(Math.round(r.input.duration_s % 60)).padStart(2, "0")}` : "—"],
-    ["LUFS", t.integrated_lufs != null ? fmt(t.integrated_lufs) : "—"],
-    ["♪", t.music_fraction != null ? `${Math.round(t.music_fraction * 100)}%` : "—"],
-    ["", r.input && !r.input.full_track ? "excerpt" : "full"],
+    ["", r.input && !r.input.full_track ? "part of song" : "whole song"],
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
   out.append(facts);
 
   if (r.status === "rejected") {
     const p = document.createElement("p");
-    p.textContent = ((r.admission && r.admission.reasons) || []).map(nice).join(" · ");
+    const WHY = { too_short: "too short", too_long: "too long", music_fraction_below_policy: "not enough music", decode_corrupt: "broken file",
+      technical_quality_clipping: "too crunchy", technical_quality_silence: "too quiet", technical_quality_sample_rate: "low quality",
+      no_recorded_full_audio_rights: "tick the box first" };
+    p.textContent = ((r.admission && r.admission.reasons) || []).map((x) => WHY[x] || nice(x)).join(" · ");
     out.append(p); return;
   }
 
@@ -198,7 +227,7 @@ function render(r) {
     const re = a.research_estimate;
     if (re && re.score != null) {
       const x = document.createElement("div"); x.className = "sub";
-      x.textContent = `test ${Math.round(re.score)}` + (re.interval_90 ? ` · ${Math.round(re.interval_90[0])}–${Math.round(re.interval_90[1])}` : "") + (re.ood_score > re.ood_threshold ? " · ⚠ unusual" : "");
+      x.textContent = `guess ${Math.round(re.score)}` + (re.interval_90 ? ` · ${Math.round(re.interval_90[0])}–${Math.round(re.interval_90[1])}` : "") + (re.ood_score > re.ood_threshold ? " · odd one" : "");
       card.append(x);
     }
     const ev = feats.filter((f) => (f.extractor_version || "").startsWith(prefix + "-"));
