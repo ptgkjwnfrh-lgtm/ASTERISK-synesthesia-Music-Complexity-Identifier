@@ -177,7 +177,7 @@ $("f").addEventListener("submit", async (e) => {
 });
 
 function fmt(v) {
-  if (v === null || v === undefined) return "—";
+  if (v === null || v === undefined) return "–";
   const a = Math.abs(v);
   return a !== 0 && (a < 0.01 || a >= 1e4) ? v.toExponential(2) : (+v.toPrecision(3)).toString();
 }
@@ -194,7 +194,7 @@ function render(r) {
   const t = (r.admission && r.admission.technical) || {};
   const facts = document.createElement("div"); facts.className = "facts";
   facts.innerHTML = [
-    ["⏱", r.input ? `${Math.floor(r.input.duration_s / 60)}:${String(Math.round(r.input.duration_s % 60)).padStart(2, "0")}` : "—"],
+    ["⏱", r.input ? `${Math.floor(r.input.duration_s / 60)}:${String(Math.round(r.input.duration_s % 60)).padStart(2, "0")}` : "–"],
     ["", r.input && !r.input.full_track ? "part of song" : "whole song"],
   ].map(([k, v]) => `<span>${k} <b>${esc(v)}</b></span>`).join("");
   out.append(facts);
@@ -215,7 +215,7 @@ function render(r) {
     const scored = a.score !== null && a.score !== undefined;
     const card = document.createElement("div"); card.className = "axis card";
     const iv = scored && a.interval_90 ? ` <span class="sub">${Math.round(a.interval_90[0])}–${Math.round(a.interval_90[1])}</span>` : "";
-    card.innerHTML = `<h3>${name}</h3><div class="score ${scored ? "" : "none"}">${scored ? Math.round(a.score) + iv : esc(STATUS[a.status] || (a.status ? nice(a.status) : "—"))}</div>`;
+    card.innerHTML = `<h3>${name}</h3><div class="score ${scored ? "" : "none"}">${scored ? Math.round(a.score) + iv : esc(STATUS[a.status] || (a.status ? nice(a.status) : "–"))}</div>`;
     const re = a.research_estimate;
     if (re && re.score != null) {
       const x = document.createElement("div"); x.className = "sub";
@@ -226,7 +226,7 @@ function render(r) {
     if (ev.length) {
       const d = document.createElement("details");
       d.innerHTML = `<summary>≡ ${ev.filter((f) => f.validity).length}/${ev.length}</summary>` +
-        `<div class="ev">${ev.map((f) => `<div>${esc(nice(f.name))}<span>${f.validity ? esc(fmt(f.value) + " " + (f.unit || "")) : "— " + esc(nice((f.reason_codes || [])[0] || ""))}</span></div>`).join("")}</div>`;
+        `<div class="ev">${ev.map((f) => `<div>${esc(nice(f.name))}<span>${f.validity ? esc(fmt(f.value) + " " + (f.unit || "")) : "– " + esc(nice((f.reason_codes || [])[0] || ""))}</span></div>`).join("")}</div>`;
       card.append(d);
     }
     grid.append(card);

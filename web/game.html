@@ -407,7 +407,7 @@ function credit(k, id) {
   if (t.upload) return `${k}: ${esc(t.title)} (yours)`;
   const lic = t.license_url ? ` · <a href="${esc(t.license_url)}" target="_blank" rel="noopener">CC</a>` : "";
   const name = t.page_url ? `<a href="${esc(t.page_url)}" target="_blank" rel="noopener">${esc(t.title)}</a>` : esc(t.title);
-  return `${k}: ${name} — ${esc(t.artist)}${lic}`;
+  return `${k}: ${name}, ${esc(t.artist)}${lic}`;
 }
 function answer(outcome) {
   if (!S.pair || !S.t) return;
