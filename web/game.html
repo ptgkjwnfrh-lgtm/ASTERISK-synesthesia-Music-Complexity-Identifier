@@ -184,7 +184,7 @@ const SR = 22050;
 const MIN_LISTEN = 8;      // seconds of each song before answering
 const FORM_LISTEN = 45;    // shape needs longer listening
 const STREAK = 5;          // same part for a few rounds, so the question doesn't keep changing
-const BACKBONE_EVERY = 3;  // every 3rd round: two songs from the pool, so every song stays connected
+const BACKBONE_EVERY = 3;  // your song in round 1 and every 3rd round, other pairs in between so every song stays connected
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const meter = (have, need) => `<div class="meter${have >= need ? " done" : ""}"><i style="width:${Math.min(100, (100 * have) / need)}%"></i></div>`;
@@ -223,7 +223,7 @@ async function loadList(q = "") {
   try {
     const r = await api(`/api/game/list${q ? `?q=${encodeURIComponent(q)}` : ""}`);
     if (($("q").value.trim()) !== q) return;  // a newer search is on its way
-    S.list = r.songs; renderList(S.list, q ? "Songs" : "Top 100");
+    S.list = r.songs; if (!q) S.top = r.songs; renderList(S.list, q ? "Songs" : "Top 100");
   } catch (e) { $("listHead").textContent = "◷ Songs are on the way"; $("list").innerHTML = ""; }
 }
 let typing = null;
@@ -323,32 +323,48 @@ function pick(pool, heard, not) {
   return cand[cand.length - 1];
 }
 const coin = (x, y) => (Math.random() < 0.5 ? [x, y] : [y, x]);  // left/right order randomised per trial
-function backbone(heard) {
+// every song that can be played: the pool plus the list on screen (list songs are queued on first play)
+function playable() {
+  const seen = new Set(), out = [];
+  for (const t of [...S.pool, ...(S.top || []), ...S.list]) if (t && t.audio_url && !seen.has(t.id)) { seen.add(t.id); out.push(t); }
+  return out;
+}
+// leave out songs from the last few rounds while enough others remain
+function notRecent(cand, keep) {
+  const recent = new Set(hist().slice(-8).flatMap((h) => [h.a, h.b]));
+  const f = cand.filter((t) => keep.includes(t.id) || !recent.has(t.id));
+  return f.length - keep.length >= 2 ? f : cand;
+}
+function twoSongs(cand, heard, not) {
   const bySplit = {};
-  for (const t of S.pool.filter((t) => t.split)) (bySplit[t.split] = bySplit[t.split] || []).push(t);
-  const splits = Object.keys(bySplit).filter((s) => new Set(bySplit[s].map((t) => t.family)).size >= 2);
+  for (const t of cand.filter((t) => t.split && !not.includes(t.id))) (bySplit[t.split] = bySplit[t.split] || []).push(t);
+  const splits = Object.keys(bySplit).filter((s) => new Set(bySplit[s].map((t) => t.family || t.id)).size >= 2);
   if (splits.length && Math.random() < 0.8) {
     const s = splits[Math.floor(Math.random() * splits.length)];
-    const a = pick(bySplit[s], heard, []); const b = a && pick(bySplit[s], heard, [a.id]);
+    const a = pick(bySplit[s], heard, not); const b = a && pick(bySplit[s], heard, [...not, a.id]);
     if (a && b) return { a: a.id, b: b.id, type: "within" };
   }
-  const a = pick(S.pool, heard, []);
-  const b = a && (pick(S.pool.filter((t) => t.split !== a.split), heard, [a.id]) || pick(S.pool, heard, [a.id]));
+  const a = pick(cand, heard, not);
+  const b = a && (pick(cand.filter((t) => !a.split || t.split !== a.split), heard, [...not, a.id]) || pick(cand, heard, [...not, a.id]));
   return a && b ? { a: a.id, b: b.id, type: "bridge" } : null;
 }
 function choosePair() {
-  const ids = new Set([...S.pool.map((t) => t.id), S.mine.id]);
+  const all = playable();
+  const ids = new Set([...all.map((t) => t.id), S.mine.id]);
   const past = hist().filter((h) => h.axis === S.axis && ids.has(h.a) && ids.has(h.b));
   const r = Math.random(), heard = heardCount();
   if (past.length >= 10 && r < 0.05) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.a, b: p.b, type: "repeat" }; }
   if (past.length >= 10 && r < 0.10) { const p = past[Math.floor(Math.random() * past.length)]; return { a: p.b, b: p.a, type: "reversed" }; }
-  if (S.round % BACKBONE_EVERY === BACKBONE_EVERY - 1) { const p = backbone(heard); if (p) { [p.a, p.b] = coin(p.a, p.b); return p; } }
-  // the player's song against another: same split most of the time, otherwise a bridge
   const me = song(S.mine.id) || S.mine;
-  let pool = S.pool.length > 1 ? S.pool : S.list;
+  const cand = notRecent(all.filter((t) => t.id !== me.id), []);
+  // the player's song in the first round and every third round, fresh pairs in between
+  if (S.round % BACKBONE_EVERY !== 0) {
+    const p = twoSongs(cand, heard, [me.id]);
+    if (p) { [p.a, p.b] = coin(p.a, p.b); return p; }
+  }
   let other = null, type = "pick-bridge";
-  if (me.split && Math.random() < 0.8) { other = pick(pool.filter((t) => t.split === me.split), heard, [me.id]); type = "pick-within"; }
-  if (!other) { other = pick(pool.filter((t) => !me.split || t.split !== me.split), heard, [me.id]) || pick(pool, heard, [me.id]); type = "pick-bridge"; }
+  if (me.split && Math.random() < 0.8) { other = pick(cand.filter((t) => t.split === me.split), heard, [me.id]); type = "pick-within"; }
+  if (!other) { other = pick(cand.filter((t) => !me.split || t.split !== me.split), heard, [me.id]) || pick(cand, heard, [me.id]); type = "pick-bridge"; }
   if (!other) return null;
   const [a, b] = coin(me.id, other.id);
   return { a, b, type };
@@ -364,7 +380,7 @@ function chooseAxis() {
 // ------------------------------------------------------------------ playing
 function start(s) {
   if (!s) return;
-  S.mine = s;
+  S.mine = s; S.round = 0;
   $("mine").innerHTML = `${art(s)}<span><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span>`;
   $("home").hidden = true; $("play").hidden = false; $("last").innerHTML = ""; say("");
   window.scrollTo(0, 0);
