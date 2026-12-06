@@ -218,7 +218,7 @@ async function api(path, opts = {}) {
 }
 const say = (t, err = false) => { $("msg").textContent = t; $("msg").className = "msg" + (err ? " err" : ""); };
 const art = (s) => (s && s.image_url ? `<img class="art" src="${esc(s.image_url)}" alt="" loading="lazy">` : `<span class="art">♪</span>`);
-const song = (id) => S.pool.find((s) => s.id === id) || S.list.find((s) => s.id === id) || (S.mine && S.mine.id === id ? S.mine : null);
+const song = (id) => [S.pool, S.list, S.top || [], S.more].reduce((hit, l) => hit || l.find((s) => s.id === id), null) || (S.mine && S.mine.id === id ? S.mine : null);
 
 // ------------------------------------------------------------------ how-to pop-up
 const help = () => $("help").open || $("help").showModal();
