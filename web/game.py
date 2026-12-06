@@ -97,6 +97,26 @@ def song_list(q: str = "") -> dict:
     return out
 
 
+MIX_BATCHES = 20  # distinct random batches kept per hour, so catalog calls stay low
+
+
+@router.get("/api/game/mix")
+def song_mix(batch: int = 0) -> dict:
+    """A big random spread of catalog songs to pair against, beyond the top 100."""
+    key = f"mix:{batch % MIX_BATCHES}"
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]  # type: ignore[return-value]
+    try:
+        rows = catalog.mix(200)
+    except Exception:  # noqa: BLE001 — catalog down: nothing extra this time
+        rows = []
+    out = {"songs": [{k: r.get(k, "") for k in LIST_COLUMNS} for r in rows]}
+    if rows:
+        _cache[key] = (time.time(), out)
+    return out
+
+
 @router.post("/api/game/ensure")
 async def ensure(request: Request) -> dict:
     """Make sure the songs about to be played are in the database (queued for measuring)."""

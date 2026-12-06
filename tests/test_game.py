@@ -77,6 +77,27 @@ def test_list_falls_back_to_the_pool_and_ensure_checks_songs(client):
     assert client.post("/api/game/ensure", json={"ids": ["../x"]}).status_code == 400
 
 
+def test_mix_gives_a_random_spread(client, monkeypatch):
+    from web import catalog
+    from web import game
+
+    assert client.get("/api/game/mix").json() == {"songs": []}  # no catalog: nothing extra
+    calls = []
+
+    def fake_get(params):
+        calls.append(params)
+        return [{"id": f"jamendo-{params['tags']}-{i}", "title": "t", "artist": "a", "audio_url": "u",
+                 "license_url": "l", "page_url": "p", "image_url": ""} for i in range(100)]
+
+    monkeypatch.setattr(catalog, "_get", fake_get)
+    game._cache.clear()
+    rows = client.get("/api/game/mix?batch=3").json()["songs"]
+    assert len(rows) == 200 and len({r["id"] for r in rows}) == 200
+    assert len({c["tags"] for c in calls}) == 2
+    client.get("/api/game/mix?batch=3")
+    assert len(calls) == 2  # the same batch is cached
+
+
 def test_queued_songs_are_playable_and_measured_first(client, monkeypatch):
     d = dbm.from_env()
     d.upsert_song({"id": "jamendo-7", "source": "jamendo", "source_id": "7", "title": "Q", "artist": "A",

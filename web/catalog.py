@@ -16,7 +16,9 @@ import urllib.request
 API = "https://api.jamendo.com/v3.0/tracks/"
 # a spread of styles, so the pool is not one genre
 TAGS = ("rock", "electronic", "jazz", "classical", "hiphop", "pop", "ambient", "metal", "folk", "world",
-        "soundtrack", "experimental", "reggae", "blues", "latin", "punk", "funk", "rnb", "country", "techno")
+        "soundtrack", "experimental", "reggae", "blues", "latin", "punk", "funk", "rnb", "country", "techno",
+        "house", "trance", "dubstep", "drumnbass", "lounge", "chillout", "indie", "alternative", "acoustic",
+        "piano", "orchestral", "soul", "disco", "trap", "lofi", "newage", "celtic", "african", "gospel", "swing")
 MIN_S, MAX_S = 60, 600
 
 
@@ -67,6 +69,20 @@ def candidates(n: int = 20, *, seen: set[str] = frozenset(), rng: random.Random 
     out = [t for t in _get({"limit": "50", "offset": str(rng.randrange(0, 400)), "tags": tag,
                              "order": "popularity_total"}) if t["id"] not in seen]
     return out[:n]
+
+
+def mix(n: int = 200, *, rng: random.Random | None = None) -> list[dict]:
+    """A random spread of the catalog: two random styles, from a random depth in each."""
+    rng = rng or random.Random()
+    out: dict[str, dict] = {}
+    for tag in rng.sample(TAGS, 2):
+        rows = _get({"limit": str(min(n // 2, 200)), "offset": str(rng.randrange(0, 1000)), "tags": tag,
+                     "order": "popularity_total"}) or _get({"limit": str(min(n // 2, 200)), "tags": tag})
+        for t in rows:
+            out.setdefault(t["id"], t)
+    rows = list(out.values())
+    rng.shuffle(rows)
+    return rows
 
 
 def fetch_audio(url: str, max_bytes: int = 40 * 1024 * 1024) -> bytes:

@@ -60,6 +60,21 @@
   #learn { display:grid; gap:6px; justify-items:center; width:100%; }
   .pop { animation:pop .5s ease-out; }
   @keyframes pop { from { transform:scale(1.25); } to { transform:scale(1); } }
+  /* play screen: one compact, centred column at eye level, the whole round on one screen */
+  body.playing main { min-height:100svh; align-content:center; padding-top:calc(16px + env(safe-area-inset-top, 0px)); padding-bottom:28px; gap:14px; }
+  body.playing header, body.playing footer { display:none; }
+  #play { gap:12px; max-width:560px; }
+  .bar-top { display:flex; gap:8px; justify-content:center; }
+  #mine { grid-template-columns:40px 1fr; gap:10px; padding:6px; max-width:360px; }
+  #mine .art { width:40px; height:40px; font-size:16px; }
+  #mine b { -webkit-line-clamp:1; }
+  #play .q { margin:4px 0; }
+  #play .card { padding:14px 10px; gap:8px; }
+  .side { font-size:28px; }
+  .player [data-play] { width:56px; height:56px; font-size:20px; }
+  .answers .btn { padding:18px 6px; }
+  #why { min-height:44px; }
+  #play > :empty { display:none; }
   /* the how-to pop-up */
   dialog { border:0; padding:0; background:none; color:var(--ink); max-width:min(420px, 92vw); width:100%; }
   dialog::backdrop { background:rgba(1, 3, 4, 0.72); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
@@ -123,7 +138,7 @@
 
   <!-- PLAY -->
   <section id="play" hidden>
-    <button class="btn ghost small" id="back">‹ Songs</button>
+    <div class="bar-top"><button class="btn ghost small" id="back">‹ Songs</button><button class="btn ghost small" id="help2" aria-label="How to play">?</button></div>
     <div class="song" id="mine"></div>
     <div><p class="part"><span id="part"></span><button class="btn ghost small" id="partHelp" aria-label="What does this mean?">?</button></p><p class="q" id="prompt"></p><p class="dim small" id="notThis"></p></div>
     <div class="pair">
@@ -192,7 +207,7 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("a
                 set: (k, v) => localStorage.setItem("asterisk." + k, JSON.stringify(v)) };
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
 if (!store.get("player", null)) store.set("player", uuid());
-const S = { player: store.get("player"), list: [], pool: [], prog: null, mine: null, axis: null, left: 0, round: 0,
+const S = { more: [], moreBusy: false, player: store.get("player"), list: [], pool: [], prog: null, mine: null, axis: null, left: 0, round: 0,
             pair: null, pending: new Set(), local: {}, t: null };
 
 async function api(path, opts = {}) {
@@ -326,8 +341,21 @@ const coin = (x, y) => (Math.random() < 0.5 ? [x, y] : [y, x]);  // left/right o
 // every song that can be played: the pool plus the list on screen (list songs are queued on first play)
 function playable() {
   const seen = new Set(), out = [];
-  for (const t of [...S.pool, ...(S.top || []), ...S.list]) if (t && t.audio_url && !seen.has(t.id)) { seen.add(t.id); out.push(t); }
+  for (const t of [...S.pool, ...(S.top || []), ...S.list, ...S.more]) if (t && t.audio_url && !seen.has(t.id)) { seen.add(t.id); out.push(t); }
   return out;
+}
+// a big random spread of the catalog, topped up as it gets heard
+async function moreSongs() {
+  if (S.moreBusy) return;
+  const heard = heardCount();
+  if (S.more.filter((t) => !heard[t.id]).length >= 60) return;
+  S.moreBusy = true;
+  try {
+    const r = await api(`/api/game/mix?batch=${Math.floor(Math.random() * 1000)}`);
+    const have = new Set(S.more.map((t) => t.id));
+    S.more = S.more.concat((r.songs || []).filter((t) => !have.has(t.id))).slice(-2000);
+  } catch (e) { /* the top 100 and the pool still work */ }
+  S.moreBusy = false;
 }
 // leave out songs from the last few rounds while enough others remain
 function notRecent(cand, keep) {
@@ -382,17 +410,20 @@ function start(s) {
   if (!s) return;
   S.mine = s; S.round = 0;
   $("mine").innerHTML = `${art(s)}<span><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span>`;
+  document.body.classList.add("playing");
   $("home").hidden = true; $("play").hidden = false; $("last").innerHTML = ""; say("");
   window.scrollTo(0, 0);
   nextRound();
 }
-$("back").addEventListener("click", () => { $("audA").pause(); $("audB").pause(); $("play").hidden = true; $("home").hidden = false; flush(); });
+$("back").addEventListener("click", () => { $("audA").pause(); $("audB").pause(); $("play").hidden = true; $("home").hidden = false; document.body.classList.remove("playing"); flush(); });
+$("help2").addEventListener("click", () => $("helpBtn").click());
 async function nextRound() {
   chooseAxis();
   const [, n, q, hint, not] = AX[S.axis];
   $("part").textContent = n; $("prompt").textContent = q;
   $("notThis").textContent = [hint, "not the one you like more", not].filter(Boolean).join(" · ");
   S.t = null; document.querySelectorAll(".answers [data-ans]").forEach((x) => (x.disabled = true));
+  if (!S.more.length) await moreSongs(); else moreSongs();
   S.pair = choosePair();
   if (!S.pair) { say("◷ More songs are on the way", true); return; }
   // make sure catalog songs exist in the database before answers point at them
