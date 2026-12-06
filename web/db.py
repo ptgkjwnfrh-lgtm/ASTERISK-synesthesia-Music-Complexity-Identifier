@@ -41,6 +41,9 @@ class DB:
     def add_taps(self, rows: list[dict]) -> int: ...
     def taps(self) -> list[dict]: ...
     def tap_counts(self) -> dict[str, int]: ...
+    # stem evidence (measurements only)
+    def stems(self) -> list[dict]: ...
+    def upsert_stems(self, row: dict) -> None: ...
     # models
     def save_model(self, bundle: dict | None, report: dict) -> None: ...
     def latest_model(self) -> dict | None: ...
@@ -132,6 +135,13 @@ class SupabaseDB(DB):
             out[r["axis"]] = out.get(r["axis"], 0) + 1
         return out
 
+    def stems(self):
+        return self._select("stems", {"select": "song_id,model,version,passed,features,measured_at"})
+
+    def upsert_stems(self, row):
+        self._call("POST", "/rest/v1/stems?on_conflict=song_id", [row],
+                   {"prefer": "resolution=merge-duplicates,return=minimal"})
+
     def save_model(self, bundle, report):
         self._call("POST", "/rest/v1/models", [{"bundle": bundle, "report": report}], {"prefer": "return=minimal"})
 
@@ -175,12 +185,14 @@ class LocalDB(DB):
             outcome text, pair_type text, rubric_version text, rt_ms real, play_a_s real, play_b_s real,
             knew_a int, knew_b int, client_id text unique, note text, extra text default '{}',
             created_at real);
+          create table if not exists stems (song_id text primary key, model text, version text, checks text,
+            passed text, features text, seconds real, measured_at real);
           create table if not exists models (id integer primary key autoincrement, trained_at real, bundle text, report text);
         """)
 
     def _row(self, r: sqlite3.Row) -> dict:
         d = dict(r)
-        for k in ("features", "reasons", "bundle", "report", "extra"):
+        for k in ("features", "reasons", "bundle", "report", "extra", "checks", "passed"):
             if k in d and isinstance(d[k], str):
                 d[k] = json.loads(d[k])
         return d
@@ -230,6 +242,20 @@ class LocalDB(DB):
     def tap_counts(self):
         with self._lock:
             return {r[0]: r[1] for r in self.con.execute("select axis, count(*) from taps group by axis")}
+
+    def stems(self):
+        with self._lock:
+            return [self._row(r) for r in self.con.execute(
+                "select song_id,model,version,passed,features,measured_at from stems")]
+
+    def upsert_stems(self, row):
+        r = {**row, "measured_at": time.time()}
+        for k in ("checks", "passed", "features"):
+            r[k] = json.dumps(r.get(k))
+        cols = ("song_id", "model", "version", "checks", "passed", "features", "seconds", "measured_at")
+        with self._lock, self.con:
+            self.con.execute(f"insert or replace into stems ({','.join(cols)}) values ({','.join('?' * len(cols))})",
+                             [r.get(c) for c in cols])
 
     def save_model(self, bundle, report):
         with self._lock, self.con:

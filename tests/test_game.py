@@ -105,12 +105,17 @@ def test_training_with_too_little_data_explains_what_is_missing(client):
     ids = _seed()
     client.post("/api/game/taps", json={"player": PLAYER, "items": [{"axis": "rhythm_meter", "a": ids[0], "b": ids[1],
                                                                        "outcome": "b_more"}]})
+    from asterisk_complexity.stems import STEM_VERSION
+
+    dbm.from_env().upsert_stems({"song_id": ids[0], "model": "fake", "version": STEM_VERSION, "checks": {},
+                                 "passed": ["drums"], "features": {"stem_drums.onset_density_per_s": 2.0}, "seconds": 1})
+    assert dbm.from_env().stems()[0]["passed"] == ["drums"]
     assert client.get("/api/cron/train").status_code == 401
     assert client.get("/api/cron/train", headers={"authorization": "Bearer wrong"}).status_code == 401
     r = client.get("/api/cron/train", headers={"authorization": "Bearer " + "s" * 24})
     assert r.status_code == 200, r.text
     j = r.json()
-    assert j["model_saved"] is False and j["taps"] == 1
+    assert j["model_saved"] is False and j["taps"] == 1 and j["stems"]["rhythm_meter"]["reason"] == "not_enough_stems"
     rhythm = j["axes"]["rhythm_meter"]
     assert rhythm["trained"] is False and rhythm["need"]
     assert dbm.from_env().latest_model()["report"]["judgements_total"] == 1

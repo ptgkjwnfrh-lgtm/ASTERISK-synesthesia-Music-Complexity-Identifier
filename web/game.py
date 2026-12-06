@@ -309,7 +309,14 @@ def train_now(d: dbm.DB) -> dict:
     judged = [{"rater": t["player"], "axis": t["axis"], "a": t["a"], "b": t["b"], "outcome": t["outcome"]}
               for t in d.taps()]
     sc = build_corpus(tracks, judged)
+    # stem evidence: used per part only where it lowers validation log loss (docs/STEMS_PLAN.md)
+    from asterisk_complexity.stems import STEM_VERSION, add_stem_features, choose_stem_axes
+
+    stem = {r["song_id"]: r.get("features") or {} for r in d.stems() if r.get("version") == STEM_VERSION}
+    stems_choice = choose_stem_axes(sc, stem) if stem else {}
+    add_stem_features(sc, stem, [a for a, r in stems_choice.items() if r.get("use")])
     bundle, report = train_studio(sc)
+    report["stems"] = stems_choice
     stamp = _now()
     report.update(trained_at=stamp, seconds=round(time.time() - t0, 1), judgements_total=len(judged))
     clean = _clean(report)
@@ -322,7 +329,7 @@ def train_now(d: dbm.DB) -> dict:
     _cache.pop("bundle", None)
     _cache.pop("progress", None)
     return {**summarise(clean), "trained_at": stamp, "seconds": clean["seconds"], "taps": len(judged),
-            "model_saved": bd is not None}
+            "model_saved": bd is not None, "stems": clean.get("stems", {})}
 
 
 # --------------------------------------------------------------------------- scheduled jobs

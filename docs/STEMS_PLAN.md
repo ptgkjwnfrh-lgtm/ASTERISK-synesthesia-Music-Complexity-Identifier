@@ -1,6 +1,7 @@
 # Stems plan
 
-Status: plan, not built. Spec §16.2 already allows source separation
+Status: steps 1–2 built (`src/asterisk_complexity/stems.py`, `worker/`,
+decision D-22); step 3 not built. Spec §16.2 already allows source separation
 (Demucs) as *conditional, never mandatory* evidence. This plan says how to add
 it without breaking anything the spec or `docs/ANNOTATION_PROTOCOL.md` relies on.
 
@@ -85,6 +86,14 @@ Only after step 2 and once the game has steady players.
 3. **Non-commercial licences:** some catalog songs are "NC"
    (non-commercial). If the game is ever part of something paid, those songs
    must be dropped from the pool, with or without stems.
+
+## Pilot result (generated test music, 4 CPU cores)
+
+About 0.44 × song length for separation plus measuring: roughly 1.8 minutes
+for a 4-minute song. 400 songs ≈ 12 hours on one ordinary 4-core machine, once;
+new songs after that take a couple of minutes each. A GPU is not needed at this
+size. Re-run `python worker/stems_pilot.py --catalog 20` on real catalog songs
+before relying on the stem checks.
 
 ## Order of work
 

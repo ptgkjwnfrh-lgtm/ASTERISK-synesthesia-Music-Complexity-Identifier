@@ -159,6 +159,18 @@ Every song, tap and trained model lives in one Supabase project (schema in
 | `CRON_SECRET` | 16+ random characters; guards the two scheduled routes |
 | `TARGET_SONGS` | optional, default 400 |
 
+**Stems** (optional, `docs/STEMS_PLAN.md`): a separate worker splits pool songs
+into drums, bass, vocals and other (Demucs), checks each stem and stores only
+the measurements. Training adds them per part only where they help on
+validation songs (decision D-22). Run it on any machine with the two Supabase
+variables set:
+
+```bash
+pip install -e ".[stems]"
+python worker/stems_pilot.py --catalog 20   # timing and checks first
+python worker/stems_worker.py               # or: docker build -f worker/Dockerfile .
+```
+
 Run locally (SQLite and a folder instead of Supabase):
 
 ```bash

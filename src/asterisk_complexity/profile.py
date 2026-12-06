@@ -84,8 +84,12 @@ class ModelBundle:
         return cls.from_dict(json.loads((Path(path) / "bundle.json").read_text()))
 
 
-def feature_vector(fs: FeatureSet, axis: Axis) -> np.ndarray:
-    return np.array([np.nan if fs.get_value(n) is None else fs.get_value(n) for n in AXIS_FEATURES[axis]], float)
+def feature_vector(fs: FeatureSet, axis: Axis, names: list[str] | None = None) -> np.ndarray:
+    """Model inputs in the model's own order. A model trained with extra
+    evidence (e.g. stem features) names it; evidence not measured here is NaN,
+    which the model treats as missing (never as zero)."""
+    names = names or list(AXIS_FEATURES[axis])
+    return np.array([np.nan if fs.get_value(n) is None else fs.get_value(n) for n in names], float)
 
 
 def _percentile(sorted_vals: list[float], v: float) -> float:
@@ -154,7 +158,7 @@ def analyze(
             profile[axis.value] = _null_axis(status, sup.support if not sup.supported else "model_unavailable",
                                              reasons + ([] if sup.supported else sup.reasons))
             continue
-        x = feature_vector(fs, axis)
+        x = feature_vector(fs, axis, [sp.name for sp in ab.model.specs])
         q = float(ab.model.predict(x[None, :])[0])
         ood = float(ab.ood.score(x[None, :])[0])
         sl = slice_label if ab.supported_slices is not None else None

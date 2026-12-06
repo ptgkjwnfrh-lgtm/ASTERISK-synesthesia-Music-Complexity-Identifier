@@ -15,7 +15,8 @@ table is a working register, not legal advice.
 | FFmpeg | codec round-trip tests only | LGPL/GPL depending on build | Test-only; production decoder configuration still to be approved |
 | Beat This! | beat/downbeat (challenger) | MIT code/weights; training-data rights to assess | Not integrated — conditional |
 | Basic Pitch | multi-f0 on cleared stems | Apache-2.0 | Not integrated — conditional |
-| Demucs | optional separation | MIT; original repo archived | Not integrated — conditional |
+| Demucs | optional separation (stems worker only, `htdemucs`) | MIT; original repo archived; weights fetched at build time | In use, worker only (D-22); pin `demucs==4.1.0` and record model name per result |
+| PyTorch | Demucs runtime (worker only) | BSD-3-Clause | In use, worker only |
 | YAMNet / AudioSet | OOD / music-fraction evidence | Apache-2.0 model; AudioSet CC-BY | Not integrated — conditional; would replace the D-13 proxy |
 | MSAF | structure challenger | MIT | Not integrated — conditional |
 | Essentia | — | AGPL / commercial | **Blocked** unless deployment licence matches |

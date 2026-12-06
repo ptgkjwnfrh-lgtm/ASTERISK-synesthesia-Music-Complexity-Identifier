@@ -29,6 +29,7 @@ policy or score version (spec §8.3).
 | D-19 | Unavailable model-dependent evidence is reported, not approximated | features |
 | D-20 | Release labelling: `research_only` until gates pass on human data | `profile.py`, `train.py` |
 | D-21 | Spectral flatness band-limited for codec invariance | `features/timbre.py` |
+| D-22 | Stem evidence: separate features, kept per axis only if validation log loss improves | `stems.py` |
 | O-01 | **Open:** the interval-width rules imply very high model–human agreement | policy |
 
 ---
@@ -211,6 +212,23 @@ check shows that the phase-vocoder transpose and time-stretch used in the lab
 decorrelate the stereo channels, so `spatial_motion` is not expected to be
 invariant under those two lab transforms; a production transpose/tempo test
 should use a stereo-coherent shifter.
+
+### D-22 Stem evidence
+
+Spec §16.2 allows source separation only as conditional evidence. Stems
+(Demucs, 4 sources) are checked per song (share of total energy above −30 dB;
+stems summing back to the mix within −15 dB) and failed stems give missing
+features, never values. Stem features are new model inputs named
+`stem_<stem>.<feature>`; full-mix features are unchanged, so a model can always
+fall back. Stems feed Beat (drums), Tune (vocals), Chords (bass + other) and
+Parts (activity of all four); Sounds, Shape and Loud/soft have no matching stem.
+Whether an axis uses them is decided before the release fit by one fixed rule:
+at least half the training songs have stem features, and adding them lowers
+three-outcome log loss on validation–validation judgements by at least 1%
+(model fitted on train–train only). The challenge set is never consulted, so
+the choice cannot inflate the locked evaluation. Songs checked on `/try` are
+not separated (too slow per request); their stem features are missing and the
+model's missingness term applies. Plan and order of work: `docs/STEMS_PLAN.md`.
 
 ---
 
