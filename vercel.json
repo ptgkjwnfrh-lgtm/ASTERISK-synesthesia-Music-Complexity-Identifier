@@ -17,14 +17,5 @@
       "path": "/api/cron/train",
       "requestMethod": "GET"
     }
-  },
-  "daemons": {
-    "stems": {
-      "root": "./",
-      "entrypoint": "stems.Dockerfile",
-      "instances": {
-        "iad1": 1
-      }
-    }
   }
 }
