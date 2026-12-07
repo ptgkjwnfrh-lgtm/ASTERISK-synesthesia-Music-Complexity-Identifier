@@ -64,6 +64,8 @@ class DB:
     def claim_check(self) -> dict | None: ...
     def finish_check(self, check_id: str, status: str, result: dict | None = None, error: str | None = None) -> None: ...
     def old_checks(self, age_s: float) -> list[dict]: ...
+    def beat(self, name: str, info: dict | None = None) -> None: ...
+    def last_beat(self, name: str) -> float | None: ...
 
 
 # --------------------------------------------------------------------------- Supabase
@@ -195,6 +197,16 @@ class SupabaseDB(DB):
                 return got[0]
         return None
 
+    def beat(self, name, info=None):
+        self._call("POST", "/rest/v1/worker_beats?on_conflict=name", [{"name": name, "seen_at": _iso(), "info": info or {}}],
+                   {"prefer": "resolution=merge-duplicates,return=minimal"})
+
+    def last_beat(self, name):
+        from datetime import datetime
+
+        rows = self._select("worker_beats", {"select": "seen_at", "name": f"eq.{name}"})
+        return datetime.fromisoformat(rows[0]["seen_at"].replace("Z", "+00:00")).timestamp() if rows else None
+
     def old_checks(self, age_s):
         from datetime import datetime, timedelta, timezone
 
@@ -233,6 +245,7 @@ class LocalDB(DB):
           create table if not exists models (id integer primary key autoincrement, trained_at real, bundle text, report text);
           create table if not exists checks (id text primary key, path text, full_track int, rights_confirmed int,
             status text default 'waiting', result text, error text, created_at real, updated_at real);
+          create table if not exists worker_beats (name text primary key, seen_at real, info text);
         """)
 
     def _row(self, r: sqlite3.Row) -> dict:
@@ -361,6 +374,16 @@ class LocalDB(DB):
         out = self._row(r)
         out["full_track"], out["rights_confirmed"] = bool(out["full_track"]), bool(out["rights_confirmed"])
         return out
+
+    def beat(self, name, info=None):
+        with self._lock, self.con:
+            self.con.execute("insert or replace into worker_beats (name, seen_at, info) values (?,?,?)",
+                             (name, time.time(), json.dumps(info or {})))
+
+    def last_beat(self, name):
+        with self._lock:
+            r = self.con.execute("select seen_at from worker_beats where name=?", (name,)).fetchone()
+        return r[0] if r else None
 
     def old_checks(self, age_s):
         with self._lock:

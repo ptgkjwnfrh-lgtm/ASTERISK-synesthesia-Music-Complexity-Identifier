@@ -42,6 +42,7 @@ def local(tmp_path, monkeypatch):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("ASTERISK_DATA_DIR", str(tmp_path))
     dbm.reset(); game._cache.clear()
+    dbm.from_env().beat("stems")  # the worker is up
     yield TestClient(web.app), tmp_path
     dbm.reset(); game._cache.clear()
 
@@ -101,6 +102,16 @@ def test_rejected_songs_and_stems_off_keep_nothing(local, monkeypatch):
     assert "stems" not in r and not (root / "uploads" / path).exists()
     assert client.get("/api/check/" + "0" * 32).status_code == 404
     assert client.get("/api/check/../x").status_code == 404
+
+
+def test_no_worker_no_waiting(local, monkeypatch):
+    client, root = local
+    assert client.get("/api/health").json()["stems_worker"] is True
+    monkeypatch.setattr(web, "WORKER_FRESH_S", -1)  # last seen too long ago
+    assert client.get("/api/health").json()["stems_worker"] is False
+    path = _upload(client)
+    r = client.post("/api/analyze", json={"path": path, "rights_confirmed": True}).json()
+    assert "stems" not in r and not (root / "uploads" / path).exists()
 
 
 def test_unfinished_checks_expire(local, monkeypatch):

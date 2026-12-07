@@ -24,13 +24,7 @@
       "entrypoint": "stems.Dockerfile",
       "instances": {
         "iad1": 1
-      },
-      "resources": {
-        "requests": {
-          "memory": "2Gi"
-        }
-      },
-      "terminationGracePeriodSeconds": 600
+      }
     }
   }
 }

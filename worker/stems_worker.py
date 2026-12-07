@@ -120,6 +120,7 @@ def main() -> None:
     print(f"stems worker ready: {sep.name}", flush=True)
     while not stop.is_set():
         try:
+            d.beat("stems", {"model": sep.name, "version": STEM_VERSION})  # song checks wait only while this is fresh
             did = step(d, sep)
         except Exception as e:  # noqa: BLE001 — database hiccup: wait and try again
             print(f"worker error {type(e).__name__}: {e}", flush=True)

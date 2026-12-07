@@ -41,9 +41,20 @@ UPLOAD_RE = re.compile(r"^check/[0-9a-f]{32}\.wav$")
 CHECK_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
-def stems_on() -> bool:
-    """Whether uploads go on to the stems worker (``ASTERISK_STEMS=0`` turns it off)."""
-    return os.environ.get("ASTERISK_STEMS", "1") != "0"
+WORKER = "stems"
+WORKER_FRESH_S = 30 * 60  # the worker reports in between songs; one song takes minutes
+
+
+def stems_on(d: dbm.DB) -> bool:
+    """Whether uploads go on to the stems worker: it has reported in recently
+    and ``ASTERISK_STEMS=0`` has not turned the path off."""
+    if os.environ.get("ASTERISK_STEMS", "1") == "0":
+        return False
+    try:
+        seen = d.last_beat(WORKER)
+    except Exception:  # noqa: BLE001 — no heartbeat table yet: no worker
+        return False
+    return seen is not None and time.time() - seen < WORKER_FRESH_S
 
 app = FastAPI(title="ASTERISK synesthesia", version=__version__, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(game_router)
@@ -115,6 +126,7 @@ def health() -> dict:
     d = dbm.from_env()
     return {"ok": True, "package": __version__, "model_version": MODEL_VERSION,
             "database": None if d is None else d.kind, "full_track_uploads": d is not None,
+            "stems_worker": d is not None and stems_on(d),
             "direct_max_bytes": DIRECT_MAX_BYTES, "trained_axes": [] if b is None else sorted(a.value for a in b.axes)}
 
 
@@ -149,7 +161,7 @@ async def analyze_uploaded(request: Request) -> JSONResponse:
     path = str(body.get("path", ""))
     if not UPLOAD_RE.match(path):
         raise HTTPException(400, "bad upload path")
-    keep = stems_on()
+    keep = stems_on(d)
     try:
         wav = d.take_upload(path, keep=keep)
     except dbm.NotFound as e:
