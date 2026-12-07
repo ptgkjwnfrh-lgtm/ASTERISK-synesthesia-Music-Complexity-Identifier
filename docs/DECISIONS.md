@@ -244,7 +244,12 @@ deletes the audio. A check not finished within 3 hours is dropped and its audio
 deleted by the `grow` schedule. Long songs are separated a minute at a time
 (2 s cross-fade) so memory stays flat. Whether stem features change a score is
 still decided by D-22: a model only reads them for parts where they helped on
-validation songs. `ASTERISK_STEMS=0` turns the song-check path off.
+validation songs. `ASTERISK_STEMS=0` turns the song-check path off. Song checks
+wait for stems only while the worker has reported in (`worker_beats`) within 30
+minutes, so a stopped worker never leaves a check waiting. Status: the image
+builds and runs at 1 vCPU / 2 GiB (a 3-minute song in about 5 minutes); the
+Vercel project refused the `daemons` entry on its first deployments, so it is
+left out of `vercel.json` until the project accepts it (README, Stems).
 
 ---
 

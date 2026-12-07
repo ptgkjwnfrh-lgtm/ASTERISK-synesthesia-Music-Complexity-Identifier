@@ -164,9 +164,16 @@ splits songs into drums, bass, vocals and other (Demucs), checks each stem and
 stores only the measurements. Songs checked on `/try` get a full-song score at
 once, then a second score with the stem evidence a few minutes later. Pool songs
 are measured too, and training adds stem features per part only where they help
-on validation songs (decisions D-22, D-23). On Vercel it runs as a Daemon
-(`daemons.stems` in `vercel.json`, public beta); anywhere else, with the two
-Supabase variables set:
+on validation songs (decisions D-22, D-23). Song checks only wait for stems
+while the worker has reported in within 30 minutes (`/api/health` shows
+`stems_worker`). On Vercel it runs as a Daemon (public beta) once this is added
+to `vercel.json` and the project accepts it:
+
+```json
+"daemons": { "stems": { "root": "./", "entrypoint": "stems.Dockerfile", "instances": { "iad1": 1 } } }
+```
+
+Anywhere else, with the two Supabase variables set:
 
 ```bash
 pip install -e ".[stems]"
