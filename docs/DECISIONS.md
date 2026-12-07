@@ -30,6 +30,7 @@ policy or score version (spec §8.3).
 | D-20 | Release labelling: `research_only` until gates pass on human data | `profile.py`, `train.py` |
 | D-21 | Spectral flatness band-limited for codec invariance | `features/timbre.py` |
 | D-22 | Stem evidence: separate features, kept per axis only if validation log loss improves | `stems.py` |
+| D-23 | Built-in stem splitter: an always-on worker; song checks scored again with stems | `worker/`, `stems.Dockerfile` |
 | O-01 | **Open:** the interval-width rules imply very high model–human agreement | policy |
 
 ---
@@ -227,8 +228,23 @@ at least half the training songs have stem features, and adding them lowers
 three-outcome log loss on validation–validation judgements by at least 1%
 (model fitted on train–train only). The challenge set is never consulted, so
 the choice cannot inflate the locked evaluation. Songs checked on `/try` are
-not separated (too slow per request); their stem features are missing and the
-model's missingness term applies. Plan and order of work: `docs/STEMS_PLAN.md`.
+not separated in the request (too slow); the stems worker scores them again
+with stem evidence afterwards (D-23). Plan and order of work: `docs/STEMS_PLAN.md`.
+
+### D-23 Built-in stem splitter
+
+The stems worker runs inside the product as a Vercel Daemon (`daemons.stems` in
+`vercel.json`, image `stems.Dockerfile`, one CPU instance, 2 GiB), so ASTERISK
+splits songs itself instead of relying on a machine run by hand. Order of work:
+song checks from `/try` first, then pool songs without a current measurement.
+A song check is scored at once from the full mix as before; its upload is kept
+in the private bucket, the worker splits it, scores it again with the stem
+features (`analyze(..., stem_features=…)`), stores that result in `checks` and
+deletes the audio. A check not finished within 3 hours is dropped and its audio
+deleted by the `grow` schedule. Long songs are separated a minute at a time
+(2 s cross-fade) so memory stays flat. Whether stem features change a score is
+still decided by D-22: a model only reads them for parts where they helped on
+validation songs. `ASTERISK_STEMS=0` turns the song-check path off.
 
 ---
 

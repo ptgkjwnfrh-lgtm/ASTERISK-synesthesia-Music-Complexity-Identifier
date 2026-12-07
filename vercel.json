@@ -3,7 +3,7 @@
   "functions": {
     "web/app.py": {
       "maxDuration": 300,
-      "excludeFiles": "{tests/**,docs/**,scripts/**,examples/**,config/**,supabase/**,worker/**,.github/**}"
+      "excludeFiles": "{tests/**,docs/**,scripts/**,examples/**,config/**,supabase/**,worker/**,stems.Dockerfile,.github/**}"
     }
   },
   "schedules": {
@@ -16,6 +16,21 @@
       "schedule": "17 9 * * *",
       "path": "/api/cron/train",
       "requestMethod": "GET"
+    }
+  },
+  "daemons": {
+    "stems": {
+      "root": "./",
+      "entrypoint": "stems.Dockerfile",
+      "instances": {
+        "iad1": 1
+      },
+      "resources": {
+        "requests": {
+          "memory": "2Gi"
+        }
+      },
+      "terminationGracePeriodSeconds": 600
     }
   }
 }

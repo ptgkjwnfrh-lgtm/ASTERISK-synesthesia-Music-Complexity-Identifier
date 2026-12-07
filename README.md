@@ -159,16 +159,19 @@ Every song, tap and trained model lives in one Supabase project (schema in
 | `CRON_SECRET` | 16+ random characters; guards the two scheduled routes |
 | `TARGET_SONGS` | optional, default 400 |
 
-**Stems** (optional, `docs/STEMS_PLAN.md`): a separate worker splits pool songs
-into drums, bass, vocals and other (Demucs), checks each stem and stores only
-the measurements. Training adds them per part only where they help on
-validation songs (decision D-22). Run it on any machine with the two Supabase
-variables set:
+**Stems** (`docs/STEMS_PLAN.md`): ASTERISK's built-in stem splitter. A worker
+splits songs into drums, bass, vocals and other (Demucs), checks each stem and
+stores only the measurements. Songs checked on `/try` get a full-song score at
+once, then a second score with the stem evidence a few minutes later. Pool songs
+are measured too, and training adds stem features per part only where they help
+on validation songs (decisions D-22, D-23). On Vercel it runs as a Daemon
+(`daemons.stems` in `vercel.json`, public beta); anywhere else, with the two
+Supabase variables set:
 
 ```bash
 pip install -e ".[stems]"
 python worker/stems_pilot.py --catalog 20   # timing and checks first
-python worker/stems_worker.py               # or: docker build -f worker/Dockerfile .
+python worker/stems_worker.py               # or: docker build -f stems.Dockerfile .
 ```
 
 Run locally (SQLite and a folder instead of Supabase):

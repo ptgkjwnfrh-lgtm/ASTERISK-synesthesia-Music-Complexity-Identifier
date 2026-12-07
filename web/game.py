@@ -363,9 +363,22 @@ def _cron(request: Request) -> dbm.DB:
     return database()
 
 
+CHECK_MAX_AGE_S = 3 * 3600  # a song check the stems worker has not finished by then is dropped
+
+
+def expire_checks(d: dbm.DB) -> int:
+    """Delete the audio of song checks the stems worker never finished."""
+    old = d.old_checks(CHECK_MAX_AGE_S)
+    for c in old:
+        d.drop_upload(c["path"])
+        d.finish_check(c["id"], "failed", error="timed_out")
+    return len(old)
+
+
 @router.get("/api/cron/grow")
 def cron_grow(request: Request) -> dict:
-    return grow(_cron(request))
+    d = _cron(request)
+    return {**grow(d), "expired_checks": expire_checks(d)}
 
 
 @router.get("/api/cron/train")

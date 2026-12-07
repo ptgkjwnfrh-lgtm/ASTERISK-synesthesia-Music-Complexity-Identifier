@@ -80,9 +80,29 @@ PHRASES: dict[str, tuple[str, str]] = {
 }
 
 
+STEM_LABELS = {"drums": "in the drums", "vocals": "in the vocals", "bass+other": "in the bass and chords"}
+STEM_PHRASES: dict[str, tuple[str, str]] = {
+    "stem_activity.active_count_mean": ("many separate parts play at once", "few separate parts play at once"),
+    "stem_activity.entries_exits_rate": ("parts come in and drop out often", "parts stay in or out for long stretches"),
+    "stem_activity.independence": ("the separate parts come and go on their own", "the separate parts come and go together"),
+}
+
+
+def phrase(name: str) -> tuple[str, str] | None:
+    """Plain words for a feature; a stem feature (``stem_drums.x``) reads as
+    the full-mix phrase for ``x`` plus the part it was measured on."""
+    if name in PHRASES:
+        return PHRASES[name]
+    if name in STEM_PHRASES:
+        return STEM_PHRASES[name]
+    if name.startswith("stem_") and "." in name:
+        stem, base = name[5:].split(".", 1)
+        if base in PHRASES and stem in STEM_LABELS:
+            hi, lo = PHRASES[base]
+            return f"{hi} {STEM_LABELS[stem]}", f"{lo} {STEM_LABELS[stem]}"
+    return None
+
+
 def literal_evidence(contributions: dict[str, float], valid: set[str], k: int = 3) -> list[str]:
-    ranked = sorted(((abs(v), n, v) for n, v in contributions.items() if n in valid and n in PHRASES), reverse=True)
-    out = []
-    for _, name, v in ranked[:k]:
-        out.append(PHRASES[name][0 if v > 0 else 1])
-    return out
+    ranked = sorted(((abs(v), n, v) for n, v in contributions.items() if n in valid and phrase(n)), reverse=True)
+    return [phrase(name)[0 if v > 0 else 1] for _, name, v in ranked[:k]]

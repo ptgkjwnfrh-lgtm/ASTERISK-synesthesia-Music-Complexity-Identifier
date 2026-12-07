@@ -25,6 +25,12 @@ TAP_COLUMNS = ("player", "axis", "a", "b", "outcome", "pair_type", "rubric_versi
 BUCKET = "uploads"
 
 
+def _iso() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat()
+
+
 class NotFound(Exception):
     pass
 
@@ -49,7 +55,15 @@ class DB:
     def latest_model(self) -> dict | None: ...
     # uploads (analysis only; deleted once read)
     def upload_target(self, path: str) -> dict: ...
-    def take_upload(self, path: str) -> bytes: ...
+    def take_upload(self, path: str, keep: bool = False) -> bytes: ...
+    def drop_upload(self, path: str) -> None: ...
+
+    # song-checker jobs for the stems worker
+    def add_check(self, row: dict) -> None: ...
+    def check(self, check_id: str) -> dict | None: ...
+    def claim_check(self) -> dict | None: ...
+    def finish_check(self, check_id: str, status: str, result: dict | None = None, error: str | None = None) -> None: ...
+    def old_checks(self, age_s: float) -> list[dict]: ...
 
 
 # --------------------------------------------------------------------------- Supabase
@@ -153,14 +167,43 @@ class SupabaseDB(DB):
         r = self._call("POST", f"/storage/v1/object/upload/sign/{BUCKET}/{urllib.parse.quote(path)}", {})
         return {"method": "PUT", "url": f"{self.url}/storage/v1{r['url']}", "headers": {"x-upsert": "true"}}
 
-    def take_upload(self, path):
+    def take_upload(self, path, keep=False):
         try:
             return self._call("GET", f"/storage/v1/object/{BUCKET}/{urllib.parse.quote(path)}", raw=True)
         finally:
-            try:
-                self._call("DELETE", f"/storage/v1/object/{BUCKET}", {"prefixes": [path]})
-            except Exception:  # noqa: BLE001 — a failed cleanup must not lose the analysis
-                pass
+            if not keep:
+                self.drop_upload(path)
+
+    def drop_upload(self, path):
+        try:
+            self._call("DELETE", f"/storage/v1/object/{BUCKET}", {"prefixes": [path]})
+        except Exception:  # noqa: BLE001 — a failed cleanup must not lose the analysis
+            pass
+
+    def add_check(self, row):
+        self._call("POST", "/rest/v1/checks", [row], {"prefer": "return=minimal"})
+
+    def check(self, check_id):
+        rows = self._select("checks", {"select": "id,status,result,error,created_at", "id": f"eq.{check_id}"})
+        return rows[0] if rows else None
+
+    def claim_check(self):
+        for r in self._select("checks", {"select": "id", "status": "eq.waiting", "order": "created_at", "limit": "5"}):
+            got = self._call("PATCH", f"/rest/v1/checks?id=eq.{r['id']}&status=eq.waiting",
+                             {"status": "working", "updated_at": _iso()}, {"prefer": "return=representation"}) or []
+            if got:
+                return got[0]
+        return None
+
+    def old_checks(self, age_s):
+        from datetime import datetime, timedelta, timezone
+
+        before = (datetime.now(timezone.utc) - timedelta(seconds=age_s)).isoformat()
+        return self._select("checks", {"select": "id,path", "status": "in.(waiting,working)", "updated_at": f"lt.{before}"})
+
+    def finish_check(self, check_id, status, result=None, error=None):
+        self._call("PATCH", f"/rest/v1/checks?id=eq.{check_id}",
+                   {"status": status, "result": result, "error": error, "updated_at": _iso()}, {"prefer": "return=minimal"})
 
 
 # --------------------------------------------------------------------------- SQLite (development, tests)
@@ -188,11 +231,13 @@ class LocalDB(DB):
           create table if not exists stems (song_id text primary key, model text, version text, checks text,
             passed text, features text, seconds real, measured_at real);
           create table if not exists models (id integer primary key autoincrement, trained_at real, bundle text, report text);
+          create table if not exists checks (id text primary key, path text, full_track int, rights_confirmed int,
+            status text default 'waiting', result text, error text, created_at real, updated_at real);
         """)
 
     def _row(self, r: sqlite3.Row) -> dict:
         d = dict(r)
-        for k in ("features", "reasons", "bundle", "report", "extra", "checks", "passed"):
+        for k in ("features", "reasons", "bundle", "report", "extra", "checks", "passed", "result"):
             if k in d and isinstance(d[k], str):
                 d[k] = json.loads(d[k])
         return d
@@ -281,14 +326,52 @@ class LocalDB(DB):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
 
-    def take_upload(self, path):
+    def take_upload(self, path, keep=False):
         p = self._upload_path(path)
         if not p.is_file():
             raise NotFound(path)
         try:
             return p.read_bytes()
         finally:
-            p.unlink(missing_ok=True)
+            if not keep:
+                p.unlink(missing_ok=True)
+
+    def drop_upload(self, path):
+        self._upload_path(path).unlink(missing_ok=True)
+
+    def add_check(self, row):
+        r = {"status": "waiting", "full_track": True, "rights_confirmed": False, **row,
+             "created_at": time.time(), "updated_at": time.time()}
+        cols = ("id", "path", "full_track", "rights_confirmed", "status", "created_at", "updated_at")
+        with self._lock, self.con:
+            self.con.execute(f"insert into checks ({','.join(cols)}) values ({','.join('?' * len(cols))})",
+                             [r.get(c) for c in cols])
+
+    def check(self, check_id):
+        with self._lock:
+            r = self.con.execute("select id,status,result,error,created_at from checks where id=?", (check_id,)).fetchone()
+        return self._row(r) if r else None
+
+    def claim_check(self):
+        with self._lock, self.con:
+            r = self.con.execute("select * from checks where status='waiting' order by created_at limit 1").fetchone()
+            if r is None:
+                return None
+            self.con.execute("update checks set status='working', updated_at=? where id=?", (time.time(), r["id"]))
+        out = self._row(r)
+        out["full_track"], out["rights_confirmed"] = bool(out["full_track"]), bool(out["rights_confirmed"])
+        return out
+
+    def old_checks(self, age_s):
+        with self._lock:
+            return [dict(r) for r in self.con.execute(
+                "select id,path from checks where status in ('waiting','working') and updated_at < ?",
+                (time.time() - age_s,))]
+
+    def finish_check(self, check_id, status, result=None, error=None):
+        with self._lock, self.con:
+            self.con.execute("update checks set status=?, result=?, error=?, updated_at=? where id=?",
+                             (status, None if result is None else json.dumps(result), error, time.time(), check_id))
 
 
 _db: list = []

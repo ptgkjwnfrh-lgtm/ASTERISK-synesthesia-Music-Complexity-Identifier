@@ -1,7 +1,9 @@
 # Stems plan
 
-Status: steps 1–2 built (`src/asterisk_complexity/stems.py`, `worker/`,
-decision D-22); step 3 not built. Spec §16.2 already allows source separation
+Status: steps 1–2 built and running inside the product as a Vercel Daemon
+(`src/asterisk_complexity/stems.py`, `worker/`, `stems.Dockerfile`, decisions
+D-22 and D-23); songs checked on `/try` are scored again with stems; step 3 not
+built. Spec §16.2 already allows source separation
 (Demucs) as *conditional, never mandatory* evidence. This plan says how to add
 it without breaking anything the spec or `docs/ANNOTATION_PROTOCOL.md` relies on.
 
@@ -78,8 +80,10 @@ Only after step 2 and once the game has steady players.
 
 ## Costs and decisions needed
 
-1. **Where the worker runs** (Vercel Daemon on CPU vs a rented GPU in
-   batches): decided after the 20-song pilot measures time per song.
+1. **Where the worker runs:** a Vercel Daemon on CPU (D-23). On the Hobby
+   plan daemons are limited to 2 GiB / 1 vCPU and a monthly quota; when the
+   quota runs out the worker stops until the next month, and song checks then
+   keep their full-song score only.
 2. **Storage for step 3:** one compressed stem per song for ~400 songs is a
    few GB. That is above Supabase's free storage allowance, so step 3 needs a
    paid Supabase plan (or a smaller solo pool). Steps 1–2 store no audio.

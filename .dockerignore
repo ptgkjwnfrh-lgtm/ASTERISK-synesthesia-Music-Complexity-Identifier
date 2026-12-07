@@ -1,0 +1,12 @@
+.git
+.github
+.vercel
+.venv
+**/__pycache__
+tests
+docs
+examples
+scripts
+supabase
+*.wav
+*.mp3

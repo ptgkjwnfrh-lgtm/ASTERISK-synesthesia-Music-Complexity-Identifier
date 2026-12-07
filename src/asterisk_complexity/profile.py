@@ -84,12 +84,20 @@ class ModelBundle:
         return cls.from_dict(json.loads((Path(path) / "bundle.json").read_text()))
 
 
-def feature_vector(fs: FeatureSet, axis: Axis, names: list[str] | None = None) -> np.ndarray:
+def feature_vector(fs: FeatureSet, axis: Axis, names: list[str] | None = None,
+                   extra: dict[str, float | None] | None = None) -> np.ndarray:
     """Model inputs in the model's own order. A model trained with extra
-    evidence (e.g. stem features) names it; evidence not measured here is NaN,
-    which the model treats as missing (never as zero)."""
+    evidence (e.g. stem features) names it; ``extra`` supplies it when it was
+    measured (``stems.analyse``). Evidence not measured is NaN, which the
+    model treats as missing (never as zero)."""
     names = names or list(AXIS_FEATURES[axis])
-    return np.array([np.nan if fs.get_value(n) is None else fs.get_value(n) for n in names], float)
+    extra = extra or {}
+
+    def value(n: str):
+        v = fs.get_value(n)
+        return extra.get(n) if v is None else v
+
+    return np.array([np.nan if value(n) is None else value(n) for n in names], float)
 
 
 def _percentile(sorted_vals: list[float], v: float) -> float:
@@ -120,6 +128,7 @@ def analyze(
     slice_label: str | None = None,
     include_features: bool = False,
     research_estimates: bool = False,
+    stem_features: dict[str, float | None] | None = None,
 ) -> dict:
     policy = policy or load_policy()
     decision: AdmissionDecision = admit(audio, asset_id, kind=kind, rights=rights, policy=policy, index=index,
@@ -158,7 +167,7 @@ def analyze(
             profile[axis.value] = _null_axis(status, sup.support if not sup.supported else "model_unavailable",
                                              reasons + ([] if sup.supported else sup.reasons))
             continue
-        x = feature_vector(fs, axis, [sp.name for sp in ab.model.specs])
+        x = feature_vector(fs, axis, [sp.name for sp in ab.model.specs], stem_features)
         q = float(ab.model.predict(x[None, :])[0])
         ood = float(ab.ood.score(x[None, :])[0])
         sl = slice_label if ab.supported_slices is not None else None
@@ -181,7 +190,8 @@ def analyze(
                 profile[axis.value]["research_estimate"] = estimate
             continue
         score = float(ab.reference.score(q)[0])
-        valid_names = {n for n in AXIS_FEATURES[axis] if fs.get_value(n) is not None}
+        valid_names = {n for n in AXIS_FEATURES[axis] if fs.get_value(n) is not None} | {
+            n for n, v in (stem_features or {}).items() if v is not None}
         profile[axis.value] = {
             "score": int(round(score)),
             "interval_90": [int(math.floor(interval[0])), int(math.ceil(interval[1]))],
@@ -218,6 +228,9 @@ def analyze(
                 ev[comp] = _percentile(ref, v)
         sensory = describe(Evidence(ev)).to_api()
     base.update(status=status, profile=profile, sensory_language=sensory)
+    base["stems_used"] = bool(stem_features)
     if include_features:
         base["features"] = fs.to_dict()
+        if stem_features:
+            base["stem_features"] = dict(stem_features)
     return base

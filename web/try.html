@@ -163,7 +163,7 @@ async function excerpt(buf) {
 
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("go").disabled = true; $("out").hidden = true;
+  $("go").disabled = true; $("out").hidden = true; clearTimeout(stemsTimer);
   try {
     say("Opening…");
     const buf = await decode($("file").files[0]);
@@ -171,10 +171,41 @@ $("f").addEventListener("submit", async (e) => {
     if (buf.duration > 720) throw new Error("✕ Too long");
     const res = health && health.full_track_uploads ? await fullTrack(buf) : await excerpt(buf);
     render(res); say("");
+    if (res.stems && res.stems.id) watchStems(res.stems.id);
   } catch (err) {
     say(err.message || String(err), true);
   } finally { ready(); }
 });
+
+// ASTERISK's stem splitter: the song is split into drums, bass, vocals and
+// other, then scored again with what each part does (docs/STEMS_PLAN.md)
+const PARTS = [["drums", "Drums"], ["bass", "Bass"], ["vocals", "Vocals"], ["other", "Other"]];
+let stemsTimer = null;
+function stemsLine(text, cls = "") {
+  let el = $("stemsLine");
+  if (!el) { el = document.createElement("p"); el.id = "stemsLine"; el.className = "label"; $("out").prepend(el); }
+  el.className = "label " + cls; el.textContent = text;
+}
+function watchStems(id) {
+  clearTimeout(stemsTimer);
+  const t0 = Date.now();
+  stemsLine("◷ Splitting into drums, bass, vocals, other…");
+  const tick = async () => {
+    let j = null;
+    try { j = await (await fetch(`/api/check/${id}`)).json(); } catch (e) { /* try again */ }
+    if (j && j.status === "done" && j.result) {
+      render(j.result);
+      const passed = new Set((j.result.stems && j.result.stems.passed) || []);
+      stemsLine("✓ Scored part by part · " + PARTS.map(([k, n]) => `${n} ${passed.has(k) ? "✓" : "–"}`).join(" · "), "ok");
+      return;
+    }
+    if (j && j.status === "failed") { stemsLine("✕ Part by part didn't work this time · full-song score above"); return; }
+    const mins = Math.floor((Date.now() - t0) / 60000);
+    stemsLine(`◷ Splitting into drums, bass, vocals, other…${mins ? ` ${mins} min` : ""}`);
+    if (Date.now() - t0 < 3 * 3600 * 1000) stemsTimer = setTimeout(tick, 10000);
+  };
+  stemsTimer = setTimeout(tick, 10000);
+}
 
 function fmt(v) {
   if (v === null || v === undefined) return "–";

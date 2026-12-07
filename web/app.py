@@ -38,6 +38,12 @@ from web.game import _clean, load_bundle, router as game_router  # noqa: E402
 MAX_UPLOAD_BYTES = 80 * 1024 * 1024  # 12 min of 22.05 kHz stereo 16-bit WAV is ~64 MB
 DIRECT_MAX_BYTES = 4_400_000
 UPLOAD_RE = re.compile(r"^check/[0-9a-f]{32}\.wav$")
+CHECK_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def stems_on() -> bool:
+    """Whether uploads go on to the stems worker (``ASTERISK_STEMS=0`` turns it off)."""
+    return os.environ.get("ASTERISK_STEMS", "1") != "0"
 
 app = FastAPI(title="ASTERISK synesthesia", version=__version__, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(game_router)
@@ -50,13 +56,11 @@ _TRY = (_HERE / "try.html").read_text(encoding="utf-8")
 # --------------------------------------------------------------------------- analysis
 
 
-def run_analysis(wav: bytes, *, full_track: bool, rights_confirmed: bool) -> dict:
+def decode(wav: bytes):
+    """The uploaded WAV as analysis audio, plus its channel count and rate."""
     import soundfile as sf
 
-    from asterisk_complexity.admission import AssetKind, RightsRecord, RightsRegistry
     from asterisk_complexity.audio import from_array
-    from asterisk_complexity.policy import load_policy
-    from asterisk_complexity.profile import analyze
 
     try:
         data, sr = sf.read(io.BytesIO(wav), always_2d=True, dtype="float32")
@@ -64,7 +68,19 @@ def run_analysis(wav: bytes, *, full_track: bool, rights_confirmed: bool) -> dic
         raise HTTPException(400, f"could not decode audio: {e}") from e
     if data.shape[1] > 2:
         raise HTTPException(400, "more than two channels are out of scope")
-    audio = from_array(data.T, sr, sha256=hashlib.sha256(wav).hexdigest())
+    return from_array(data.T, sr, sha256=hashlib.sha256(wav).hexdigest()), int(data.shape[1]), int(sr)
+
+
+def run_analysis(wav: bytes, *, full_track: bool, rights_confirmed: bool, stem_features: dict | None = None,
+                 decoded=None) -> dict:
+    """ASTERISK's profile of one song. ``stem_features`` come from the stems
+    worker (``asterisk_complexity.stems.analyse``); without them the models
+    use full-mix evidence only."""
+    from asterisk_complexity.admission import AssetKind, RightsRecord, RightsRegistry
+    from asterisk_complexity.policy import load_policy
+    from asterisk_complexity.profile import analyze
+
+    audio, channels, sr = decoded or decode(wav)
     asset_id = "web_" + uuid.uuid4().hex[:12]
     reg = RightsRegistry()
     if rights_confirmed:
@@ -72,9 +88,9 @@ def run_analysis(wav: bytes, *, full_track: bool, rights_confirmed: bool) -> dic
     bundle = load_bundle()
     t0 = time.time()
     out = analyze(audio, asset_id, kind=AssetKind.FULL_MASTER, rights=reg, bundle=bundle, policy=load_policy(),
-                  full_track=full_track, include_features=True, research_estimates=True)
-    out["input"] = {"full_track": full_track, "duration_s": round(audio.duration_s, 2), "channels": int(data.shape[1]),
-                    "received_sr": int(sr), "analysis_seconds": round(time.time() - t0, 2)}
+                  full_track=full_track, include_features=True, research_estimates=True, stem_features=stem_features)
+    out["input"] = {"full_track": full_track, "duration_s": round(audio.duration_s, 2), "channels": channels,
+                    "received_sr": sr, "analysis_seconds": round(time.time() - t0, 2)}
     out["bundle"] = None if bundle is None else {k: bundle.provenance.get(k) for k in
                                                  ("trained_at", "tracks", "judgements", "raters")}
     return _clean(out)
@@ -133,14 +149,42 @@ async def analyze_uploaded(request: Request) -> JSONResponse:
     path = str(body.get("path", ""))
     if not UPLOAD_RE.match(path):
         raise HTTPException(400, "bad upload path")
+    keep = stems_on()
     try:
-        wav = d.take_upload(path)
+        wav = d.take_upload(path, keep=keep)
     except dbm.NotFound as e:
         raise HTTPException(400, "upload not found") from e
-    if len(wav) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "file too large")
-    return JSONResponse(run_analysis(wav, full_track=bool(body.get("full_track", True)),
-                                     rights_confirmed=bool(body.get("rights_confirmed"))))
+    full, rights = bool(body.get("full_track", True)), bool(body.get("rights_confirmed"))
+    try:
+        if len(wav) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "file too large")
+        out = run_analysis(wav, full_track=full, rights_confirmed=rights)
+    except Exception:
+        if keep:
+            d.drop_upload(path)
+        raise
+    if keep and out.get("status") != "rejected":
+        # the stems worker splits the song into drums, bass, vocals and other,
+        # then scores it again with that evidence (docs/STEMS_PLAN.md)
+        cid = path[len("check/"):-len(".wav")]
+        d.add_check({"id": cid, "path": path, "full_track": full, "rights_confirmed": rights})
+        out["stems"] = {"id": cid, "status": "waiting"}
+    elif keep:
+        d.drop_upload(path)
+    return JSONResponse(out)
+
+
+@app.get("/api/check/{check_id}")
+def check_status(check_id: str) -> dict:
+    """The stems version of a song check: waiting, working, done (with the new
+    profile) or failed."""
+    d = dbm.from_env()
+    if d is None or not CHECK_RE.match(check_id):
+        raise HTTPException(404, "not found")
+    row = d.check(check_id)
+    if row is None:
+        raise HTTPException(404, "not found")
+    return {"id": check_id, "status": row["status"], "result": row.get("result"), "error": row.get("error")}
 
 
 @app.post("/api/analyze-direct")
@@ -152,4 +196,4 @@ async def analyze_direct(request: Request) -> JSONResponse:
     return JSONResponse(run_analysis(wav, full_track=False, rights_confirmed=rights))
 
 
-__all__ = ["app", "run_analysis"]
+__all__ = ["app", "decode", "run_analysis"]

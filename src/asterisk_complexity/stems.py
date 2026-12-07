@@ -198,32 +198,53 @@ class DemucsSeparator:
         self.model.eval()
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.model.to(self.device)
+        if self.device == "cpu":
+            import os
+
+            torch.set_num_threads(max(1, os.cpu_count() or 1))
         self.shifts = shifts
         self.name = f"demucs-{getattr(demucs, '__version__', '?')}:{model}"
 
-    def separate(self, audio: Audio) -> dict[str, np.ndarray]:
+    CHUNK_S = 60.0     # songs are split a minute at a time, so memory stays flat for long songs
+    OVERLAP_S = 2.0    # cross-faded between chunks
+
+    def _chunk(self, x: np.ndarray, sr_in: int) -> np.ndarray:
         import librosa
         import torch
         from demucs.apply import apply_model
 
         sr_m = self.model.samplerate
-        x = audio.stereo if audio.stereo.shape[0] == 2 else np.repeat(audio.stereo[:1], 2, axis=0)
-        x = librosa.resample(x, orig_sr=audio.sr, target_sr=sr_m, res_type="soxr_hq") if audio.sr != sr_m else x
-        wav = torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32))
+        y = librosa.resample(x, orig_sr=sr_in, target_sr=sr_m, res_type="soxr_hq") if sr_in != sr_m else x
+        wav = torch.from_numpy(np.ascontiguousarray(y, dtype=np.float32))
         ref = wav.mean(0)
         mu, sd = ref.mean(), ref.std() + 1e-8
         with torch.no_grad():
             out = apply_model(self.model, ((wav - mu) / sd)[None], device=self.device, shifts=self.shifts,
                               split=True, overlap=0.25, progress=False)[0]
         out = (out * sd + mu).cpu().numpy()
+        if sr_m != sr_in:
+            out = librosa.resample(out, orig_sr=sr_m, target_sr=sr_in, res_type="soxr_hq")
+        return out[..., : x.shape[1]].astype(np.float32)
+
+    def separate(self, audio: Audio) -> dict[str, np.ndarray]:
+        x = audio.stereo if audio.stereo.shape[0] == 2 else np.repeat(audio.stereo[:1], 2, axis=0)
+        n, sr = x.shape[1], audio.sr
+        chunk, ov = int(self.CHUNK_S * sr), int(self.OVERLAP_S * sr)
+        out = np.zeros((len(self.model.sources), 2, n), np.float32)
+        start = 0
+        while start < n:
+            lo, hi = max(0, start - ov), min(n, start + chunk)
+            part = self._chunk(x[:, lo:hi], sr)
+            if lo < start:  # cross-fade the overlap with the previous chunk
+                k = start - lo
+                ramp = np.linspace(0.0, 1.0, k, dtype=np.float32)
+                out[..., lo:start] = out[..., lo:start] * (1 - ramp) + part[..., :k] * ramp
+                part = part[..., k:]
+            out[..., start:hi] = part
+            start = hi
         res = {}
         for k, name in enumerate(self.model.sources):
-            y = out[k]
-            if sr_m != audio.sr:
-                y = librosa.resample(y, orig_sr=sr_m, target_sr=audio.sr, res_type="soxr_hq")
-            res[name] = y[:, : audio.stereo.shape[1]].astype(np.float32)
-            if audio.stereo.shape[0] == 1:
-                res[name] = res[name].mean(axis=0, keepdims=True)
+            res[name] = out[k] if audio.stereo.shape[0] == 2 else out[k].mean(axis=0, keepdims=True)
         return res
 
 
