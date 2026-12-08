@@ -166,8 +166,16 @@ once, then a second score with the stem evidence a few minutes later. Pool songs
 are measured too, and training adds stem features per part only where they help
 on validation songs (decisions D-22, D-23). Song checks only wait for stems
 while the worker has reported in within 30 minutes (`/api/health` shows
-`stems_worker`). On Vercel it runs as a Daemon (public beta) once this is added
-to `vercel.json` and the project accepts it:
+`stems_worker`). Two ways to run it:
+
+- **GitHub's runners (works now, free for this public repository):**
+  `.github/workflows/stems.yml` runs every 30 minutes, does up to 25 minutes of
+  work, then waits up to 10 minutes for new song checks. Add the repository
+  secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (Settings, Secrets and
+  variables, Actions; the same values as in Vercel). Song checks then get their
+  stems score within about half an hour.
+- **Always on, as a Vercel Daemon (public beta)**, once this is added to
+  `vercel.json` and the project accepts it:
 
 ```json
 "daemons": { "stems": { "root": "./", "entrypoint": "stems.Dockerfile", "instances": { "iad1": 1 } } }

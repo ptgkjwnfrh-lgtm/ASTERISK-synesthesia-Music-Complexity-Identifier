@@ -9,11 +9,13 @@ stems and measures each part. Stem audio is never stored.
 2. Then pool songs: their stem measurements are stored, and training decides
    per part whether stem evidence helps (``stems.choose_stem_axes``).
 
-Runs as a Vercel Daemon (``vercel.json``, ``stems.Dockerfile``) or anywhere
-with the database variables set:
+Runs always-on as a Vercel Daemon (``stems.Dockerfile``), in batches on
+GitHub's runners (``.github/workflows/stems.yml``), or anywhere with the
+database variables set:
 
-    python worker/stems_worker.py --once          # work until idle, then exit
-    python worker/stems_worker.py                 # keep going
+    python worker/stems_worker.py --once                      # work until idle, then exit
+    python worker/stems_worker.py --budget 1500 --linger 600  # a batch: 25 min of work, wait 10 min when idle
+    python worker/stems_worker.py                             # keep going
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import io
 import signal
 import sys
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -107,6 +110,8 @@ def step(d: dbm.DB, sep) -> dict | None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true", help="work until idle, then exit")
+    ap.add_argument("--budget", type=float, default=0, help="stop taking new work after this many seconds (0: no limit)")
+    ap.add_argument("--linger", type=float, default=0, help="with --budget: seconds to keep waiting for work when idle")
     ap.add_argument("--idle", type=int, default=20, help="seconds to wait when there is nothing to do")
     ap.add_argument("--model", default="htdemucs")
     a = ap.parse_args()
@@ -118,7 +123,11 @@ def main() -> None:
 
     sep = DemucsSeparator(a.model)
     print(f"stems worker ready: {sep.name}", flush=True)
+    t0, idle_since = time.monotonic(), None
     while not stop.is_set():
+        if a.budget and time.monotonic() - t0 >= a.budget:
+            print("budget used, stopping", flush=True)
+            return
         try:
             d.beat("stems", {"model": sep.name, "version": STEM_VERSION})  # song checks wait only while this is fresh
             did = step(d, sep)
@@ -126,9 +135,13 @@ def main() -> None:
             print(f"worker error {type(e).__name__}: {e}", flush=True)
             did = None
         if did is None:
-            if a.once:
+            idle_since = idle_since or time.monotonic()
+            if a.once or (a.budget and time.monotonic() - idle_since >= a.linger):
+                print("idle, stopping", flush=True)
                 return
             stop.wait(a.idle)
+        else:
+            idle_since = None
 
 
 if __name__ == "__main__":

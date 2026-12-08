@@ -42,7 +42,7 @@ CHECK_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
 WORKER = "stems"
-WORKER_FRESH_S = 30 * 60  # the worker reports in between songs; one song takes minutes
+WORKER_FRESH_S = 45 * 60  # the worker reports in between songs; batch runs start every 30 min
 
 
 def stems_on(d: dbm.DB) -> bool:

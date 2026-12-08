@@ -249,7 +249,12 @@ wait for stems only while the worker has reported in (`worker_beats`) within 30
 minutes, so a stopped worker never leaves a check waiting. Status: the image
 builds and runs at 1 vCPU / 2 GiB (a 3-minute song in about 5 minutes); the
 Vercel project refused the `daemons` entry on its first deployments, so it is
-left out of `vercel.json` until the project accepts it (README, Stems).
+left out of `vercel.json` until the project accepts it (README, Stems). Until
+then the same worker runs in batches on GitHub's runners
+(`.github/workflows/stems.yml`: every 30 minutes, 25 minutes of work, up to 10
+minutes waiting for song checks; 4 CPUs, about 0.44 × song length per song).
+The freshness window for song checks is 45 minutes to cover the gap between
+batches.
 
 ---
 

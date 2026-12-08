@@ -189,7 +189,7 @@ function stemsLine(text, cls = "") {
 function watchStems(id) {
   clearTimeout(stemsTimer);
   const t0 = Date.now();
-  stemsLine("◷ Splitting into drums, bass, vocals, other…");
+  stemsLine("◷ Splitting into drums, bass, vocals, other · up to half an hour");
   const tick = async () => {
     let j = null;
     try { j = await (await fetch(`/api/check/${id}`)).json(); } catch (e) { /* try again */ }
@@ -201,7 +201,7 @@ function watchStems(id) {
     }
     if (j && j.status === "failed") { stemsLine("✕ Part by part didn't work this time · full-song score above"); return; }
     const mins = Math.floor((Date.now() - t0) / 60000);
-    stemsLine(`◷ Splitting into drums, bass, vocals, other…${mins ? ` ${mins} min` : ""}`);
+    stemsLine(`◷ Splitting into drums, bass, vocals, other · up to half an hour${mins ? ` · ${mins} min so far` : ""}`);
     if (Date.now() - t0 < 3 * 3600 * 1000) stemsTimer = setTimeout(tick, 10000);
   };
   stemsTimer = setTimeout(tick, 10000);

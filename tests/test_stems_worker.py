@@ -143,3 +143,16 @@ def test_the_model_reads_stem_features_when_given():
     assert np.isnan(feature_vector(fs, Axis.RHYTHM_METER, names)).all()
     x = feature_vector(fs, Axis.RHYTHM_METER, names, {names[1]: 0.7})
     assert np.isnan(x[0]) and x[1] == 0.7
+
+
+def test_a_batch_run_does_the_work_then_stops_when_idle(local, monkeypatch):
+    client, root = local
+    path = _upload(client)
+    cid = client.post("/api/analyze", json={"path": path, "rights_confirmed": True}).json()["stems"]["id"]
+    import asterisk_complexity.stems as stems_mod
+
+    monkeypatch.setattr(stems_mod, "DemucsSeparator", lambda model: SplitInHalf())
+    monkeypatch.setattr(sys, "argv", ["stems_worker", "--budget", "600", "--linger", "0", "--idle", "0"])
+    stems_worker.main()  # returns once there is nothing left to do
+    assert client.get(f"/api/check/{cid}").json()["status"] == "done"
+    assert dbm.from_env().last_beat("stems") is not None
